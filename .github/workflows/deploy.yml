@@ -1,0 +1,42 @@
+name: Deploy to Hostinger (dev4)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-dev4
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH deploy (git pull + cache)
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          port: ${{ secrets.SSH_PORT }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script_stop: true
+          command_timeout: 10m
+          script: |
+            set -e
+            cd "${{ secrets.DEPLOY_PATH }}"
+            echo "--- deploy @ $(date -Iseconds) ---"
+            git fetch origin main
+            git reset --hard origin/main
+            # vendor/ and node_modules are NOT managed by git (uploaded manually to server).
+            # php artisan caches — safe to always refresh
+            php artisan config:clear  || true
+            php artisan route:clear   || true
+            php artisan view:clear    || true
+            php artisan cache:clear   || true
+            php artisan config:cache
+            php artisan route:cache
+            php artisan view:cache
+            # storage symlink (idempotent)
+            php artisan storage:link  || true
+            echo "--- done ---"
