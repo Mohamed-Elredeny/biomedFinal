@@ -81,10 +81,38 @@ class Project extends Resource
             Image::make(__('Project Image'),'image')->path('project')->hideFromIndex(),
             Text::make(__('Project Type'),'type'),
             Number::make(__('PPM Month'), 'ppm_month')->min(1)->max(12),
+            // Work-order print signatures (مدير شعبة الإسناد الفني + المعتمِد).
             Text::make(__('Support Technical Rank'), 'support_rank')->rules('required')->hideFromIndex(),
             Text::make(__('Support Technical Name'), 'support_name')->rules('required')->hideFromIndex(),
-            Text::make(__('Director Rank'), 'director_rank')->rules('required')->hideFromIndex(),
-            Text::make(__('Director Name'), 'director_name')->rules('required')->hideFromIndex(),
+            Text::make(__('WO Approver Rank'), 'wo_director_rank')->hideFromIndex()
+                ->help(__('Approver rank shown on work-order prints — separate from the calibration forms.')),
+            Text::make(__('WO Approver Name'), 'wo_director_name')->hideFromIndex()
+                ->help(__('Approver name shown on work-order prints — separate from the calibration forms.')),
+
+            // Calibration-forms signer #1 — الإسناد الفني (position + rank + name).
+            Text::make(__('Calibration Support Title'), 'cal_support_title')->hideFromIndex()
+                ->help(__('First signer position shown on calibration prints — e.g. مدير شعبة الإسناد الفني.')),
+            Text::make(__('Calibration Support Rank'), 'cal_support_rank')->hideFromIndex()
+                ->help(__('Optional rank for the الإسناد الفني signer — prints only when filled.')),
+            Text::make(__('Calibration Support Name'), 'cal_support_name')->hideFromIndex()
+                ->help(__('Optional name for the الإسناد الفني signer — prints only when filled.')),
+
+            // Calibration-forms signer #2 — division manager (مدير الشعبة), used
+            // by the 3-signer calibration forms (1027/1).
+            Text::make(__('Calibration Division Title'), 'cal_division_title')->hideFromIndex()
+                ->help(__('Middle signer position on 3-signer calibration forms — e.g. مدير الشعبة.')),
+            Text::make(__('Calibration Division Rank'), 'cal_division_rank')->hideFromIndex()
+                ->help(__('Optional rank for the مدير الشعبة signer — prints only when filled.')),
+            Text::make(__('Calibration Division Name'), 'cal_division_name')->hideFromIndex()
+                ->help(__('Optional name for the مدير الشعبة signer — prints only when filled.')),
+
+            // Calibration-forms signer #3 — approver (مدير إدارة المختبرات الجنائية).
+            Text::make(__('Director Title'), 'director_title')->hideFromIndex()
+                ->help(__('Approver position shown on calibration forms — e.g. مدير إدارة المختبرات الجنائية.')),
+            Text::make(__('Director Rank'), 'director_rank')->rules('required')->hideFromIndex()
+                ->help(__('Approver rank shown on calibration forms (1027/x).')),
+            Text::make(__('Director Name'), 'director_name')->rules('required')->hideFromIndex()
+                ->help(__('Approver name shown on calibration forms (1027/x).')),
 
         ];
     }

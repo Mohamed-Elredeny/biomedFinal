@@ -27,6 +27,7 @@ class Workorder extends Model
         'approved_at_manager' => 'datetime',
         'approved_at_admin' => 'datetime',
         'approved_at_engineer_manager' => 'datetime',
+        'confirmed_by_engineer_manager_at' => 'datetime',
         'submitted_at' => 'datetime',
         'assigned_to_engineer_at' => 'datetime',
         'closed_at' => 'datetime',
@@ -39,6 +40,8 @@ class Workorder extends Model
         'zone_engineer_resolved_at' => 'datetime',
         'central_engineer_resolved_at' => 'datetime',
         'confirmed_by_engineer_at' => 'datetime',
+        'hold_at' => 'datetime',
+        'hold_resumed_at' => 'datetime',
         'gas_items' => 'array',
         'ink_printers' => 'array',
         'consumable_items' => 'array',
@@ -93,6 +96,118 @@ class Workorder extends Model
             $workorder->approved_by_admin = null;
             $workorder->confirmed_by_engineer_at = null;
 
+        });
+
+        // Sync supply data JSON (gas/ink/consumable) on every save (create + update).
+        // Lives here because Nova's `withoutReadonly()` skips fillUsing on the readonly
+        // supply_type field during update, so the JSON would otherwise be ignored.
+        static::saving(function ($workorder) {
+            if (app()->runningInConsole()) {
+                return;
+            }
+            $request = request();
+            if (!$request) {
+                return;
+            }
+
+            $supplyType = $workorder->supply_type;
+            if (!$supplyType) {
+                return;
+            }
+
+            if ($supplyType === 'ink') {
+                $json = $request->input('ink_printers_json');
+                if (!$json) {
+                    return;
+                }
+                $decoded = json_decode($json, true);
+                if (!is_array($decoded) || count($decoded) === 0) {
+                    return;
+                }
+
+                $uploaded = $request->file('ink_photos', []);
+                if (is_array($uploaded)) {
+                    foreach ($decoded as $idx => &$entry) {
+                        $file = $uploaded[$idx] ?? null;
+                        if ($file instanceof \Illuminate\Http\UploadedFile && $file->isValid()) {
+                            $entry['photo'] = $file->store('workorders/ink-photos', 'public');
+                        }
+                    }
+                    unset($entry);
+                }
+
+                $workorder->ink_printers = $decoded;
+                $totalQty = 0;
+                foreach ($decoded as $entry) {
+                    if (!empty($entry['colors']) && is_array($entry['colors'])) {
+                        foreach ($entry['colors'] as $color) {
+                            $totalQty += intval($color['qty'] ?? 0);
+                        }
+                    } else {
+                        // Legacy records (single qty + optional extra black)
+                        $totalQty += intval($entry['qty'] ?? 0);
+                        if (!empty($entry['extra_black']) && !empty($entry['extra_black_qty'])) {
+                            $totalQty += intval($entry['extra_black_qty']);
+                        }
+                    }
+                }
+                $workorder->supply_qty = $totalQty;
+            } elseif ($supplyType === 'gas') {
+                $json = $request->input('gas_items_json');
+                if (!$json) {
+                    return;
+                }
+                $decoded = json_decode($json, true);
+                if (!is_array($decoded) || count($decoded) === 0) {
+                    return;
+                }
+
+                $workorder->gas_items = $decoded;
+                $allGases = [];
+                $totalQty = 0;
+                foreach ($decoded as $group) {
+                    if (isset($group['gases']) && is_array($group['gases'])) {
+                        foreach ($group['gases'] as $gas) {
+                            if (!empty($gas['gas_type'])) {
+                                $allGases[] = $gas['gas_type'];
+                            }
+                            $totalQty += intval($gas['quantity'] ?? 0);
+                        }
+                    }
+                }
+                $workorder->gas_type = implode(', ', $allGases);
+                $workorder->supply_qty = $totalQty;
+            } elseif ($supplyType === 'consumable') {
+                $json = $request->input('consumable_items_json');
+                if (!$json) {
+                    return;
+                }
+                $decoded = json_decode($json, true);
+                if (!is_array($decoded) || count($decoded) === 0) {
+                    return;
+                }
+
+                $workorder->consumable_items = $decoded;
+                $allConsumables = [];
+                $allInstruments = [];
+                $totalQty = 0;
+                foreach ($decoded as $group) {
+                    if (!empty($group['instrument'])) {
+                        $allInstruments[] = $group['instrument'];
+                    }
+                    if (isset($group['consumables']) && is_array($group['consumables'])) {
+                        foreach ($group['consumables'] as $item) {
+                            if (!empty($item['name'])) {
+                                $allConsumables[] = $item['name'];
+                            }
+                            $totalQty += intval($item['quantity'] ?? 0);
+                        }
+                    }
+                }
+                $workorder->consumable_instrument = implode(', ', array_unique($allInstruments));
+                $workorder->consumable_type = implode(', ', $allConsumables);
+                $workorder->supply_qty = $totalQty;
+            }
         });
 
         // V1-028: Validate status transitions
@@ -178,6 +293,11 @@ class Workorder extends Model
     public function equipment(): BelongsTo
     {
         return $this->belongsTo(Equipment::class);
+    }
+
+    public function site(): BelongsTo
+    {
+        return $this->belongsTo(Site::class);
     }
 
     // V2-005: Supply relationship for supply-type workorders
@@ -343,14 +463,56 @@ class Workorder extends Model
         return $this->belongsTo(User::class, 'approved_by_engineer_manager');
     }
 
+    public function confirmedByEngineerManager(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'confirmed_by_engineer_manager_id');
+    }
+
     public function closedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by');
     }
 
+    // Actor relationships — track WHO performed each workflow step
+    // (separate from `engineer` which is the assigned engineer for the WO).
+    public function assignedToEngineerBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to_engineer_by_id');
+    }
+
+    public function confirmedByEngineer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'confirmed_by_engineer_id');
+    }
+
+    public function zoneEngineerResolvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'zone_engineer_resolved_by_id');
+    }
+
+    public function escalatedToCentralBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'escalated_to_central_by_id');
+    }
+
+    public function centralEngineerResolvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'central_engineer_resolved_by_id');
+    }
+
     public function partsInstalledBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'parts_installed_by');
+    }
+
+    public function holdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'hold_by_id');
+    }
+
+    public function holdResumedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'hold_resumed_by_id');
     }
 
     public function zoneEngineer(): BelongsTo
@@ -458,15 +620,38 @@ class Workorder extends Model
         if (!empty($this->ink_printers) && is_array($this->ink_printers)) {
             return collect($this->ink_printers)
                 ->map(function ($entry) {
-                    $line = ($entry['printer'] ?? '') . ' - ' . ($entry['ink'] ?? '') . ' x' . ($entry['qty'] ?? 0);
-                    if (!empty($entry['extra_black']) && !empty($entry['extra_black_qty'])) {
-                        $line .= ' + Extra Black x' . $entry['extra_black_qty'];
+                    $line = ($entry['printer'] ?? '') . ' - ' . ($entry['ink'] ?? '');
+                    if (!empty($entry['colors']) && is_array($entry['colors'])) {
+                        $parts = [];
+                        foreach ($entry['colors'] as $color) {
+                            $parts[] = self::inkColorLabel($color['color'] ?? '') . ' x' . intval($color['qty'] ?? 0);
+                        }
+                        if (!empty($parts)) {
+                            $line .= ' (' . implode(', ', $parts) . ')';
+                        }
+                    } else {
+                        // Legacy records (single qty + optional extra black)
+                        $line .= ' x' . ($entry['qty'] ?? 0);
+                        if (!empty($entry['extra_black']) && !empty($entry['extra_black_qty'])) {
+                            $line .= ' + Extra Black x' . $entry['extra_black_qty'];
+                        }
                     }
                     return $line;
                 })
                 ->implode(', ');
         }
         return '-';
+    }
+
+    public static function inkColorLabel(string $color): string
+    {
+        return match ($color) {
+            'black' => 'Black',
+            'cyan' => 'Cyan',
+            'magenta' => 'Magenta',
+            'yellow' => 'Yellow',
+            default => $color !== '' ? ucfirst($color) : '-',
+        };
     }
 
     public function getInkTypeLabelAttribute(): string
@@ -476,5 +661,51 @@ class Workorder extends Model
             'office' => __('Office'),
             default => '-',
         };
+    }
+
+    /**
+     * PPM schedule status — used to color the PPM Workorder index row.
+     *
+     *   Done       → completed (Complete / Closed)            → green
+     *   Overdue    → past month not done, OR current month
+     *                and today is on/after the 28th not done  → red
+     *   In Progress→ scheduled this month, not yet done,
+     *                still before the 28th                    → yellow
+     *   Upcoming   → scheduled for a future month             → grey
+     *   N/A        → non-PPM workorder
+     */
+    public function getPpmScheduleStatusAttribute(): string
+    {
+        if ($this->type !== 'PPM') {
+            return 'N/A';
+        }
+
+        if (in_array($this->wo_status, ['Complete', 'Closed'], true)) {
+            return 'Done';
+        }
+
+        $now      = now();
+        $month    = (int) $this->ppm_month;
+        $year     = (int) $this->ppm_year;
+
+        if ($month < 1 || $year < 1) {
+            // Workorders without ppm_month/year — fall back to wo_date.
+            $month = $this->wo_date ? (int) $this->wo_date->format('m') : (int) $now->format('m');
+            $year  = $this->wo_date ? (int) $this->wo_date->format('Y') : (int) $now->format('Y');
+        }
+
+        $scheduled = \Carbon\Carbon::create($year, $month, 1);
+        $current   = $now->copy()->startOfMonth();
+
+        if ($scheduled->lt($current)) {
+            return 'Overdue';
+        }
+
+        if ($scheduled->gt($current)) {
+            return 'Upcoming';
+        }
+
+        // Same month, still pending.
+        return $now->day >= 28 ? 'Overdue' : 'In Progress';
     }
 }

@@ -68,7 +68,10 @@
 
         $isClosed = $workorder->wo_status === 'Closed';
         $isRejected = $workorder->approval_status === 'Rejected';
-        $isApproved = !empty($workorder->approved_at_manager) || !empty($workorder->approved_at_engineer_manager) || !empty($workorder->central_engineer_resolved_at) || !empty($workorder->engineer_manager_id) || $isClosed;
+        // "تم الصرف" stamp shows ONLY after the Engineer Manager has fully RESOLVED the
+        // workorder (i.e. central_engineer_resolved_at is set). Just confirming receipt
+        // or rejecting is NOT enough — the supply hasn't actually been issued yet.
+        $isApproved = !empty($workorder->central_engineer_resolved_at);
 
         $supplyTypeLabels = [
             'equipment' => 'معدات / Equipment',
@@ -204,7 +207,7 @@
                     text-align: center;
                     font-size: 14pt;
                     ">
-            <strong>أمر عمل رقم: {{ $workorder->no ?? $workorder->id }}</strong>
+            <strong>أمر عمل رقم: {{ $workorder->id }}</strong>
         </p>
 
         {{-- ============= MAIN CONTENT TABLE ============= --}}
@@ -455,9 +458,8 @@
                                                             <th class="label-cell" style="text-align: center; font-size: 10pt;">#</th>
                                                             <th class="label-cell" style="text-align: left; font-size: 10pt;">Printer</th>
                                                             <th class="label-cell" style="text-align: left; font-size: 10pt;">Ink</th>
-                                                            <th class="label-cell" style="text-align: center; font-size: 10pt;">Qty</th>
-                                                            <th class="label-cell" style="text-align: center; font-size: 10pt;">Extra Black</th>
-                                                            <th class="label-cell" style="text-align: center; font-size: 10pt;">Qty</th>
+                                                            <th class="label-cell" style="text-align: left; font-size: 10pt;">Colors &amp; Qty</th>
+                                                            <th class="label-cell" style="text-align: center; font-size: 10pt;">Ink Photo</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -466,9 +468,26 @@
                                                             <td class="value-cell" style="text-align: center; font-size: 10pt;">{{ $idx + 1 }}</td>
                                                             <td class="value-cell" style="font-size: 10pt;">{{ $entry['printer'] ?? '-' }}</td>
                                                             <td class="value-cell" style="font-size: 10pt;">{{ $entry['ink'] ?? '-' }}</td>
-                                                            <td class="value-cell" style="text-align: center; font-size: 10pt;">{{ $entry['qty'] ?? 0 }}</td>
-                                                            <td class="value-cell" style="text-align: center; font-size: 10pt;">{{ !empty($entry['extra_black']) ? 'Yes' : '-' }}</td>
-                                                            <td class="value-cell" style="text-align: center; font-size: 10pt;">{{ !empty($entry['extra_black']) ? ($entry['extra_black_qty'] ?? 0) : '-' }}</td>
+                                                            <td class="value-cell" style="font-size: 10pt;">
+                                                                @if(!empty($entry['colors']) && is_array($entry['colors']))
+                                                                    @foreach($entry['colors'] as $c)
+                                                                        {{ \App\Models\Workorder::inkColorLabel($c['color'] ?? '') }} &times; {{ $c['qty'] ?? 0 }}@if(!$loop->last)<br>@endif
+                                                                    @endforeach
+                                                                @else
+                                                                    {{ $entry['qty'] ?? 0 }}@if(!empty($entry['extra_black'])) + Extra Black &times; {{ $entry['extra_black_qty'] ?? 0 }}@endif
+                                                                @endif
+                                                            </td>
+                                                            <td class="value-cell" style="text-align: center; font-size: 10pt;">
+                                                                @if(!empty($entry['photo']))
+                                                                    @if(preg_match('/\.(jpg|jpeg|png|gif|webp|bmp)$/i', $entry['photo']))
+                                                                        <img src="{{ public_path('storage/' . $entry['photo']) }}" alt="ink" style="max-width: 80pt; max-height: 80pt; border: 0.5pt solid #000;" />
+                                                                    @else
+                                                                        attached
+                                                                    @endif
+                                                                @else
+                                                                    -
+                                                                @endif
+                                                            </td>
                                                         </tr>
                                                         @endforeach
                                                     </tbody>

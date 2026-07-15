@@ -39,4 +39,13 @@ jobs:
             php artisan view:cache
             # storage symlink (idempotent)
             php artisan storage:link  || true
+            # Ensure the Laravel scheduler runs every minute (idempotent).
+            # Non-fatal: some hosts manage cron via hPanel instead of crontab.
+            if command -v crontab >/dev/null 2>&1; then
+              ( crontab -l 2>/dev/null | grep -Fv 'artisan schedule:run'; \
+                echo "* * * * * cd ${{ secrets.DEPLOY_PATH }} && php artisan schedule:run >> /dev/null 2>&1" ) | crontab - \
+                && echo "cron: scheduler installed/refreshed" || echo "cron: crontab present but update failed (use hPanel)"
+            else
+              echo "cron: crontab CLI not available — add 'php artisan schedule:run' every minute in hPanel"
+            fi
             echo "--- done ---"

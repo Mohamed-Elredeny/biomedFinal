@@ -2,15 +2,20 @@
 namespace App\Nova;
 
 use App\Nova\Actions\ApproveWorkorder;
+use App\Nova\Actions\RejectWorkorder;
 use App\Nova\Actions\ChangeWorkorderEngineer;
 use App\Nova\Actions\ChangeWorkorderStatus;
 use App\Nova\Actions\CloseWorkorderRequest;
 use App\Nova\Actions\ConfirmWorkorder;
+use App\Nova\Actions\ConfirmByEngineerManager;
+use App\Nova\Actions\RejectByEngineerManager;
 use App\Nova\Actions\EngineerManagerResolve;
+use App\Nova\Actions\ResumeFromHold;
 use App\Nova\Actions\EscalateToEngineerManager;
 use App\Nova\Actions\PrintWorkorder;
-use App\Nova\Actions\ResolveByZoneEngineer;
 use App\Nova\Actions\WorkorderExport;
+use App\Nova\Filters\Site;
+use App\Nova\Filters\WorkorderStatusScope;
 use App\Nova\Traits\HasWorkflowTimeline;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -499,7 +504,7 @@ class SupplyWorkorder extends Resource
         }
 
         return [
-            'wo_no' => $wo->no ?? ('WO-' . $wo->id),
+            'wo_no' => $wo->id,
             'type' => $wo->type ?? '-',
             'supply_type' => $supplyTypeName,
             'item_name' => $itemName,
@@ -854,32 +859,64 @@ CSS;
             return '';
         }
 
+        $colorHex = [
+            'black' => '#111827',
+            'cyan' => '#06b6d4',
+            'magenta' => '#db2777',
+            'yellow' => '#eab308',
+        ];
+
         $html = '<table class="wos-gas-tbl">';
         $html .= '<thead><tr>';
         $html .= '<th>#</th>';
         $html .= '<th>' . __('Printer') . '</th>';
         $html .= '<th>' . __('Ink') . '</th>';
-        $html .= '<th>' . __('Qty') . '</th>';
-        $html .= '<th>' . __('Extra Black') . '</th>';
-        $html .= '<th>' . __('Extra Black Qty') . '</th>';
+        $html .= '<th>' . __('Colors & Qty') . '</th>';
+        $html .= '<th>' . __('Ink Level Photo') . '</th>';
         $html .= '</tr></thead>';
         $html .= '<tbody>';
         foreach ($wo->ink_printers as $i => $entry) {
             $isSet = !empty($entry['is_set']);
-            $extraBlack = !empty($entry['extra_black']);
-            $extraBlackQty = $extraBlack ? intval($entry['extra_black_qty'] ?? 0) : 0;
             $setBadge = $isSet ? ' <span style="background:#10b981;color:#fff;font-size:9px;padding:1px 5px;border-radius:3px;font-weight:700;">SET</span>' : '';
-            $extraBadge = $extraBlack
-                ? '<span style="background:#10b981;color:#fff;font-size:10px;padding:2px 8px;border-radius:4px;font-weight:600;">' . __('Yes') . '</span>'
-                : '<span style="color:#71717a;font-size:10px;">-</span>';
+
+            // Colors cell: one chip per selected color + qty (with legacy fallback)
+            if (!empty($entry['colors']) && is_array($entry['colors'])) {
+                $chips = [];
+                foreach ($entry['colors'] as $color) {
+                    $val = $color['color'] ?? '';
+                    $hex = $colorHex[$val] ?? '#71717a';
+                    $chips[] = '<span style="display:inline-flex;align-items:center;gap:5px;margin:2px;padding:2px 8px;border-radius:12px;background:var(--panel-bg);font-size:11px;font-weight:600;">'
+                        . '<span style="width:10px;height:10px;border-radius:50%;background:' . $hex . ';border:1px solid rgba(0,0,0,.25);"></span>'
+                        . e(\App\Models\Workorder::inkColorLabel($val)) . ' &times; ' . intval($color['qty'] ?? 0) . '</span>';
+                }
+                $colorsCell = implode('', $chips);
+            } else {
+                $colorsCell = e($entry['qty'] ?? 0);
+                if (!empty($entry['extra_black'])) {
+                    $colorsCell .= ' + Extra Black &times; ' . intval($entry['extra_black_qty'] ?? 0);
+                }
+            }
+
+            $photo = $entry['photo'] ?? '';
+            if ($photo) {
+                $url = asset('storage/' . $photo);
+                $isImage = (bool) preg_match('/\.(jpg|jpeg|png|gif|webp|bmp)$/i', $photo);
+                if ($isImage) {
+                    $photoCell = '<a href="' . $url . '" target="_blank" title="' . __('View full size') . '">'
+                        . '<img src="' . $url . '" alt="ink" style="width:60px;height:60px;object-fit:cover;border-radius:6px;border:1px solid var(--panel-border);" /></a>';
+                } else {
+                    $photoCell = '<a href="' . $url . '" target="_blank" style="color:#fbbf24;font-size:11px;font-weight:600;text-decoration:none;">📎 ' . __('View file') . '</a>';
+                }
+            } else {
+                $photoCell = '<span style="color:#71717a;font-size:10px;">-</span>';
+            }
 
             $html .= '<tr>';
             $html .= '<td>' . ($i + 1) . '</td>';
             $html .= '<td>' . e($entry['printer'] ?? '-') . '</td>';
             $html .= '<td>' . e($entry['ink'] ?? '-') . $setBadge . '</td>';
-            $html .= '<td>' . e($entry['qty'] ?? 0) . '</td>';
-            $html .= '<td>' . $extraBadge . '</td>';
-            $html .= '<td>' . ($extraBlack ? $extraBlackQty : '-') . '</td>';
+            $html .= '<td>' . $colorsCell . '</td>';
+            $html .= '<td style="text-align:center;">' . $photoCell . '</td>';
             $html .= '</tr>';
         }
         $html .= '</tbody></table>';
@@ -912,32 +949,43 @@ CSS;
         }
 
         $eAssigned = (bool) $wo->engineer_id;
-        $stages[] = $this->makeStage(__('Engineer Assignment'), $eAssigned, $eAssigned ? __('Assigned') : '-', $wo->engineer->name_en ?? '-', $wo->assigned_to_engineer_at);
+        $assignedByName = $wo->assignedToEngineerBy->name ?? ($wo->engineer->name_en ?? '-');
+        $stages[] = $this->makeStage(__('Engineer Assignment'), $eAssigned, $eAssigned ? __('Assigned') : '-', $assignedByName, $wo->assigned_to_engineer_at);
 
         $awaitingConfirm = $wo->wo_status === 'Awaiting Confirmation';
         $confirmed = (bool) $wo->confirmed_by_engineer_at;
-        $stages[] = $this->makeStage(__('Engineer Confirmation'), $confirmed, $confirmed ? __('Confirmed') : ($awaitingConfirm ? __('Pending') : '-'), $wo->engineer->name_en ?? '-', $wo->confirmed_by_engineer_at);
+        $confirmedByName = $wo->confirmedByEngineer->name ?? ($wo->engineer->name_en ?? '-');
+        $stages[] = $this->makeStage(__('Engineer Confirmation'), $confirmed, $confirmed ? __('Confirmed') : ($awaitingConfirm ? __('Pending') : '-'), $confirmedByName, $wo->confirmed_by_engineer_at);
 
         $zResolved = (bool) $wo->zone_engineer_resolved_at;
         $escalated = (bool) $wo->escalated_to_central_at;
-        $stages[] = $this->makeStage(__('Zone Engineer'), $zResolved || $escalated, $zResolved ? __('Resolved') : ($escalated ? __('Escalated') : '-'), $wo->engineer->name_en ?? '-', $zResolved ? $wo->zone_engineer_resolved_at : ($escalated ? $wo->escalated_to_central_at : null));
+        $zoneByName = $zResolved
+            ? ($wo->zoneEngineerResolvedBy->name ?? ($wo->engineer->name_en ?? '-'))
+            : ($escalated ? ($wo->escalatedToCentralBy->name ?? ($wo->engineer->name_en ?? '-')) : ($wo->engineer->name_en ?? '-'));
+        $stages[] = $this->makeStage(__('Zone Engineer'), $zResolved || $escalated, $zResolved ? __('Resolved') : ($escalated ? __('Escalated') : '-'), $zoneByName, $zResolved ? $wo->zone_engineer_resolved_at : ($escalated ? $wo->escalated_to_central_at : null));
+
+        if ($escalated || in_array($wo->wo_status, ['Escalated to Engineer Manager', 'Engineer Manager Resolved'])) {
+            $emConfirmed = (bool) $wo->confirmed_by_engineer_manager_at;
+            $emRejected = $wo->approval_status === 'Rejected' && $wo->approved_at_engineer_manager && !$emConfirmed;
+            $stages[] = $this->makeStage(
+                __('Engineer Manager Confirmation'),
+                $emConfirmed || $emRejected,
+                $emRejected ? __('Rejected') : ($emConfirmed ? __('Confirmed') : __('Pending')),
+                $wo->confirmedByEngineerManager?->name ?? ($wo->engineerManager?->name ?? '-'),
+                $emConfirmed ? $wo->confirmed_by_engineer_manager_at : ($emRejected ? $wo->approved_at_engineer_manager : null),
+                $emRejected ? 'rejected' : null
+            );
+        }
 
         if ($escalated || in_array($wo->wo_status, ['Escalated to Engineer Manager', 'Engineer Manager Resolved'])) {
             $cResolved = (bool) $wo->central_engineer_resolved_at;
             $emAction = $cResolved ? __('Resolved') : '-';
-            $stages[] = $this->makeStage(__('Engineer Manager'), $cResolved, $emAction, $wo->centralEngineer->name_en ?? ($wo->engineerManager->name ?? '-'), $cResolved ? $wo->central_engineer_resolved_at : null);
+            $cResolvedByName = $wo->centralEngineerResolvedBy->name ?? ($wo->centralEngineer->name_en ?? ($wo->engineerManager->name ?? '-'));
+            $stages[] = $this->makeStage(__('Engineer Manager'), $cResolved, $emAction, $cResolvedByName, $cResolved ? $wo->central_engineer_resolved_at : null);
         }
 
-        if ($wo->wo_status === 'Hold' && $wo->hold_reason) {
-            $holdReasonLabels = [
-                'awaiting_vendor_diagnosis' => __('Awaiting vendor diagnosis'),
-                'awaiting_spare_part_arrival' => __('Awaiting spare parts arrival'),
-                'awaiting_po_issuance' => __('Waiting PO Issuance'),
-                'awaiting_vendor_supply' => __('Waiting Supply from Vendor'),
-                'other' => __('Other'),
-            ];
-            $holdDisplay = $holdReasonLabels[$wo->hold_reason] ?? $wo->hold_reason;
-            $stages[] = $this->makeStage(__('Hold'), false, $holdDisplay, $wo->engineerManager->name ?? ($wo->engineer->name_en ?? '-'), null);
+        foreach ($this->buildHoldStages($wo) as $holdStage) {
+            $stages[] = $holdStage;
         }
 
         $closedByName = $wo->closedByUser->name ?? '-';
@@ -952,8 +1000,6 @@ CSS;
 
             // ── INDEX COLUMNS ──
             ID::make(__('WO'), 'id')->sortable()->showOnPreview()->hideWhenCreating(),
-
-            Text::make(__('WO No'), 'no')->onlyOnIndex()->sortable(),
 
             Badge::make(__('Supply Type'), 'supply_type')->map([
                         'equipment' => 'info',
@@ -1061,83 +1107,11 @@ CSS;
                 })
                 ->withMeta(['placeholder' => __('اختر نوع التوريد / Choose supply type...')])
                 ->fillUsing(function ($request, $model, $attribute) {
-                    // On update, supply_type is readonly — use existing value if not submitted
+                    // Just set the type. JSON parsing for items + supply_qty calculation
+                    // happens in Workorder model `saving` event so it runs on update too
+                    // (Nova's withoutReadonly() skips fillUsing on this readonly field for updates).
                     $supplyType = $request->input($attribute) ?: $model->{$attribute};
                     $model->{$attribute} = $supplyType;
-
-                    // Handle Gas items from custom JS
-                    if ($supplyType === 'gas') {
-                        $gasItemsJson = $request->input('gas_items_json');
-                        if ($gasItemsJson) {
-                            $decoded = json_decode($gasItemsJson, true);
-                            if (is_array($decoded) && count($decoded) > 0) {
-                                $model->gas_items = $decoded;
-                                $allGases = [];
-                                $totalQty = 0;
-                                foreach ($decoded as $group) {
-                                    if (isset($group['gases']) && is_array($group['gases'])) {
-                                        foreach ($group['gases'] as $gas) {
-                                            if (!empty($gas['gas_type'])) {
-                                                $allGases[] = $gas['gas_type'];
-                                            }
-                                            $totalQty += intval($gas['quantity'] ?? 0);
-                                        }
-                                    }
-                                }
-                                $model->gas_type = implode(', ', $allGases);
-                                $model->supply_qty = $totalQty;
-                            }
-                        }
-                    }
-
-                    // Handle Ink printers from custom JS
-                    if ($supplyType === 'ink') {
-                        $inkPrintersJson = $request->input('ink_printers_json');
-                        if ($inkPrintersJson) {
-                            $decoded = json_decode($inkPrintersJson, true);
-                            if (is_array($decoded) && count($decoded) > 0) {
-                                $model->ink_printers = $decoded;
-                                $totalQty = 0;
-                                foreach ($decoded as $entry) {
-                                    $totalQty += intval($entry['qty'] ?? 0);
-                                    if (!empty($entry['extra_black']) && !empty($entry['extra_black_qty'])) {
-                                        $totalQty += intval($entry['extra_black_qty']);
-                                    }
-                                }
-                                $model->supply_qty = $totalQty;
-                            }
-                        }
-                    }
-
-                    // Handle Consumable items from custom JS
-                    if ($supplyType === 'consumable') {
-                        $consumableItemsJson = $request->input('consumable_items_json');
-                        if ($consumableItemsJson) {
-                            $decoded = json_decode($consumableItemsJson, true);
-                            if (is_array($decoded) && count($decoded) > 0) {
-                                $model->consumable_items = $decoded;
-                                $allConsumables = [];
-                                $allInstruments = [];
-                                $totalQty = 0;
-                                foreach ($decoded as $group) {
-                                    if (!empty($group['instrument'])) {
-                                        $allInstruments[] = $group['instrument'];
-                                    }
-                                    if (isset($group['consumables']) && is_array($group['consumables'])) {
-                                        foreach ($group['consumables'] as $item) {
-                                            if (!empty($item['name'])) {
-                                                $allConsumables[] = $item['name'];
-                                            }
-                                            $totalQty += intval($item['quantity'] ?? 0);
-                                        }
-                                    }
-                                }
-                                $model->consumable_instrument = implode(', ', array_unique($allInstruments));
-                                $model->consumable_type = implode(', ', $allConsumables);
-                                $model->supply_qty = $totalQty;
-                            }
-                        }
-                    }
                 }),
 
             DateTime::make(__('Work Date'), 'wo_date')
@@ -1238,46 +1212,9 @@ CSS;
                 }),
 
             // Dynamic Containers: hidden inputs + gas/ink/consumable JS containers (single block)
-            // Appears AFTER conditional ink sub-fields, BEFORE the photo upload
+            // Per-printer ink photos are uploaded inline within the dynamic container.
+            // Total supply_qty is auto-calculated by Workorder model `saving` event from the JSON.
             Heading::make($this->buildDynamicContainers())->asHtml()->onlyOnForms(),
-
-            File::make(__('Upload Ink Level Photo'), 'ink_attachment')
-                ->disk('public')->path('workorders')
-                ->hideFromIndex()
-                ->hideFromDetail()
-                ->hide()
-                ->dependsOn(['supply_type'], function (\Laravel\Nova\Fields\File $field, NovaRequest $request, FormData $form) {
-                    if ($form->supply_type === 'ink') {
-                        $field->show();
-                    }
-                })
-                ->creationRules(function (NovaRequest $request) {
-                    return $request->input('supply_type') === 'ink' ? ['required'] : [];
-                })
-                ->help(
-                    '<div style="margin-top:8px;border-radius:10px;border:1px solid rgba(245,158,11,0.25);background:rgba(245,158,11,0.04);overflow:hidden;">'
-                    . '<div style="padding:10px 14px;border-bottom:1px solid rgba(245,158,11,0.15);display:flex;align-items:center;gap:6px;">'
-                    . '<span style="color:#fbbf24;font-weight:700;font-size:12px;">&#128203; ' . __('مثال: شكل التقرير المطلوب') . '</span>'
-                    . '</div>'
-                    . '<div style="padding:12px 14px;text-align:center;">'
-                    . '<img src="/images/ink-report-example.png" alt="Ink Level Report Example" style="width:100%;border-radius:6px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 2px 8px rgba(0,0,0,0.25);" />'
-                    . '<p dir="rtl" style="margin:8px 0 0;color:#a1a1aa;font-size:11px;font-weight:600;line-height:1.7;">'
-                    . __('يرجى رفع تقرير حالة المستهلكات (Supplies Status Report) من الطابعة كما هو موضح أعلاه')
-                    . '</p>'
-                    . '</div>'
-                    . '</div>'
-                ),
-
-
-
-            // Quantity — editable on update so managers can adjust before approval.
-            // On create it's auto-calculated by JS from gas/ink/consumable items.
-            Number::make(__('Quantity'), 'supply_qty')
-                ->min(1)
-                ->hideFromIndex()
-                ->hideFromDetail()
-                ->hideWhenCreating()
-                ->help(__('You can adjust the total quantity before approval')),
 
             // ══════════════════════════════════════
             // DETAIL VIEW — SUMMARY CARD
@@ -1322,22 +1259,6 @@ CSS;
             ]),
 
             // ══════════════════════════════════════
-            // EDIT FORM — STATUS (hidden from detail, summary covers it)
-            // ══════════════════════════════════════
-            new Panel(__('Status & Engineer'), [
-                Select::make(__('Workorder Status'), 'wo_status')->options([
-                    'New' => __('New'),
-                    'In Process' => __('In Process'),
-                    'Complete' => __('Complete'),
-                    'Closed' => __('Closed'),
-                ])->hideFromIndex()->hideWhenCreating()->hideFromDetail()->filterable()
-                    ->canSee(fn($request) => $this->isAdmin($request)),
-
-                Textarea::make(__('Rejection / Hold Reason'), 'hold_reason')
-                    ->onlyOnForms()->hideWhenCreating(),
-            ]),
-
-            // ══════════════════════════════════════
             // DETAIL VIEW — DOCUMENTS
             // ══════════════════════════════════════
             new Panel(__('Documents & Attachments'), [
@@ -1361,7 +1282,10 @@ CSS;
 
     public function filters(NovaRequest $request)
     {
-        return [];
+        return [
+            new WorkorderStatusScope(),
+            new Site(),
+        ];
     }
 
     public function lenses(NovaRequest $request)
@@ -1375,12 +1299,15 @@ CSS;
             (new PrintWorkorder),
             (new ConfirmWorkorder),
             (new ApproveWorkorder),
+            (new RejectWorkorder),
             (new WorkorderExport),
             (new ChangeWorkorderStatus),
             (new ChangeWorkorderEngineer),
-            (new ResolveByZoneEngineer),
             (new EscalateToEngineerManager),
+            (new ConfirmByEngineerManager),
+            (new RejectByEngineerManager),
             (new EngineerManagerResolve),
+            (new ResumeFromHold),
             (new CloseWorkorderRequest),
         ];
     }

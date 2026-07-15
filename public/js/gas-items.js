@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    console.log('[Gas JS] Script loaded v41-edit-prefill');
+    console.log('[Gas JS] Script loaded v43-saving-event');
 
     // ======================
     // CONFIGURATION
@@ -14,6 +14,8 @@
         { value: 'Oxygen', label: 'أكسجين - Oxygen' },
         { value: 'CO2', label: 'ثاني أكسيد الكربون - CO2' },
         { value: 'Acetylene', label: 'أسيتيلين - Acetylene' },
+        { value: 'Hydrogen', label: 'هيدروجين - Hydrogen (H₂)' },
+        { value: 'Zero Air', label: 'هواء صفري - Zero Air' },
         { value: 'Mixed Gas', label: 'غاز مخلوط - Mixed Gas' },
         { value: 'Other', label: 'أخرى - Other' }
     ];
@@ -126,6 +128,20 @@
 
     var ALL_PRINTERS = Object.keys(PRINTER_CARTRIDGES).sort();
 
+    // The 4 cartridge colors (always available for every printer)
+    var INK_COLORS = [
+        { value: 'black', ar: 'أسود', en: 'Black', hex: '#111827' },
+        { value: 'cyan', ar: 'سماوي', en: 'Cyan', hex: '#06b6d4' },
+        { value: 'magenta', ar: 'أرجواني', en: 'Magenta', hex: '#db2777' },
+        { value: 'yellow', ar: 'أصفر', en: 'Yellow', hex: '#eab308' }
+    ];
+    function inkColorMeta(value) {
+        for (var i = 0; i < INK_COLORS.length; i++) {
+            if (INK_COLORS[i].value === value) return INK_COLORS[i];
+        }
+        return { value: value, ar: value, en: value, hex: '#71717a' };
+    }
+
     // Whitelisted MOI codes for gas equipment
     var GAS_EQUIPMENT_CODES = [
         'ABH-CT-13', 'ABH-CT-17', 'ABH-CT-21',
@@ -154,7 +170,8 @@
     // STATE
     // ======================
     var gasEquipmentItems = []; // { id, equipmentId, equipmentLabel, gases: [{gas_type, quantity}] }
-    var inkPrinters = []; // { printer, ink, is_set, qty, extra_black, extra_black_qty }
+    var inkPrinters = []; // { id, printer, ink, is_set, colors: [{color, qty}], photo }
+    var inkPrinterFiles = {}; // map printerId -> File (newly picked, pending upload)
     var nextGasId = 1;
     var nextPrinterId = 1;
 
@@ -265,10 +282,11 @@
             return {
                 printer: p.printer,
                 ink: p.ink,
-                qty: p.qty,
                 is_set: p.is_set,
-                extra_black: p.extra_black || false,
-                extra_black_qty: p.extra_black ? (p.extra_black_qty || 0) : 0
+                colors: (p.colors || []).map(function (c) {
+                    return { color: c.color, qty: parseInt(c.qty) || 0 };
+                }),
+                photo: p.photo || ''
             };
         });
         field.value = JSON.stringify(data);
@@ -456,41 +474,74 @@
         }
         html += '</div>';
 
-        // Quantity input
-        html += '<div style="width:100px;">';
-        html += '<label style="color:var(--panel-text-muted);font-size:10px;display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;">الكمية / Qty</label>';
-        html += '<input type="number" value="' + (item.qty || 1) + '" min="1" style="width:100%;padding:8px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);text-align:center;font-size:13px;font-weight:600;" onchange="window.updateInkQty(' + index + ',this.value)">';
         html += '</div>';
 
-        html += '</div>';
-
-        // Extra Black toggle (for ALL printers)
+        // Colors picker: dropdown adds a qty row per color (all 4 always available)
         {
-            html += '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--panel-border);">';
-            html += '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">';
+            var chosen = item.colors || [];
+            var chosenValues = chosen.map(function (c) { return c.color; });
+            var available = INK_COLORS.filter(function (col) { return chosenValues.indexOf(col.value) === -1; });
+            var noneLeft = available.length === 0;
 
-            // Toggle switch
-            html += '<div style="display:flex;align-items:center;gap:10px;">';
-            html += '<label style="color:var(--panel-text-muted);font-size:11px;font-weight:600;">أسود اضافي / Extra Black</label>';
-            var checked = item.extra_black ? ' checked' : '';
-            html += '<label style="position:relative;display:inline-block;width:44px;height:24px;cursor:pointer;">';
-            html += '<input type="checkbox"' + checked + ' onchange="window.toggleExtraBlack(' + index + ',this.checked)" style="opacity:0;width:0;height:0;">';
-            html += '<span style="position:absolute;top:0;left:0;right:0;bottom:0;background:' + (item.extra_black ? '#10b981' : '#3f3f46') + ';border-radius:24px;transition:background .3s;"></span>';
-            html += '<span style="position:absolute;top:2px;' + (item.extra_black ? 'left:22px' : 'left:2px') + ';width:20px;height:20px;background:#fff;border-radius:50%;transition:left .3s;box-shadow:0 1px 3px rgba(0,0,0,.3);"></span>';
-            html += '</label>';
+            html += '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--panel-border);">';
+            html += '<label style="color:var(--panel-text-muted);font-size:11px;font-weight:600;display:block;margin-bottom:6px;">الألوان والكميات / Colors & Quantities</label>';
+
+            // Add-color dropdown + button
+            html += '<div style="display:flex;gap:8px;margin-bottom:10px;">';
+            html += '<select id="ink_color_select_' + index + '" style="flex:1;padding:8px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);font-size:13px;"' + (noneLeft ? ' disabled' : '') + '>';
+            if (noneLeft) {
+                html += '<option value="">-- كل الألوان مضافة / all colors added --</option>';
+            } else {
+                html += '<option value="">-- اختر لون / select color --</option>';
+                for (var ci = 0; ci < available.length; ci++) {
+                    html += '<option value="' + available[ci].value + '">' + available[ci].ar + ' / ' + available[ci].en + '</option>';
+                }
+            }
+            html += '</select>';
+            html += '<button type="button" onclick="window.addInkColor(' + index + ')" style="background:#10b981;color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:' + (noneLeft ? 'not-allowed' : 'pointer') + ';font-size:13px;font-weight:600;opacity:' + (noneLeft ? '.5' : '1') + ';"' + (noneLeft ? ' disabled' : '') + '>+ اضافة</button>';
             html += '</div>';
 
-            // Extra black quantity (visible only when toggled on)
-            if (item.extra_black) {
-                html += '<div style="width:100px;">';
-                html += '<label style="color:var(--panel-text-muted);font-size:10px;display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;">كمية / Qty</label>';
-                html += '<input type="number" value="' + (item.extra_black_qty || 1) + '" min="1" style="width:100%;padding:8px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);text-align:center;font-size:13px;font-weight:600;" onchange="window.updateExtraBlackQty(' + index + ',this.value)">';
-                html += '</div>';
+            // Chosen color rows
+            if (chosen.length === 0) {
+                html += '<div style="padding:12px;text-align:center;color:var(--panel-text-dim);font-size:12px;border:1px dashed var(--panel-border);border-radius:6px;">اختر لون واضغط "اضافة" / add at least one color</div>';
+            } else {
+                for (var k = 0; k < chosen.length; k++) {
+                    var meta = inkColorMeta(chosen[k].color);
+                    html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;background:var(--panel-bg);border-radius:6px;padding:8px 10px;">';
+                    html += '<span style="width:16px;height:16px;border-radius:4px;flex:0 0 auto;background:' + meta.hex + ';border:1px solid rgba(0,0,0,.25);"></span>';
+                    html += '<span style="flex:1;color:var(--panel-text);font-size:13px;font-weight:600;">' + meta.ar + ' / ' + meta.en + '</span>';
+                    html += '<label style="color:var(--panel-text-muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px;">الكمية / Qty</label>';
+                    html += '<input type="number" value="' + (chosen[k].qty || 1) + '" min="1" style="width:80px;padding:8px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);text-align:center;font-size:13px;font-weight:600;" onchange="window.updateInkColorQty(' + index + ',' + k + ',this.value)">';
+                    html += '<button type="button" onclick="window.removeInkColor(' + index + ',' + k + ')" style="background:#dc2626;color:#fff;border:none;width:26px;height:26px;border-radius:6px;cursor:pointer;font-size:13px;flex:0 0 auto;">✕</button>';
+                    html += '</div>';
+                }
             }
 
             html += '</div>';
-            html += '</div>';
         }
+
+        // Per-printer Ink Level Photo
+        html += '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--panel-border);">';
+        html += '<label style="color:var(--panel-text-muted);font-size:11px;font-weight:600;display:block;margin-bottom:6px;">صورة مستوى الحبر / Ink Level Photo</label>';
+        html += '<div style="display:flex;align-items:flex-start;gap:10px;">';
+        html += '<div style="flex:1;min-width:0;">';
+        html += '<input type="file" accept="image/*,application/pdf" id="ink_photo_input_' + item.id + '" onchange="window.updateInkPhoto(' + item.id + ',this)" style="font-size:12px;color:var(--panel-text);">';
+        html += '<div id="ink_photo_preview_' + item.id + '" style="margin-top:6px;font-size:11px;">';
+        if (inkPrinterFiles[item.id]) {
+            var f = inkPrinterFiles[item.id];
+            html += '<span style="color:#10b981;">📎 ' + f.name + ' (' + Math.round(f.size / 1024) + ' KB)</span>';
+        } else if (item.photo) {
+            html += '<a href="/storage/' + item.photo + '" target="_blank" style="color:#fbbf24;text-decoration:none;">📎 صورة محفوظة / View existing photo</a>';
+        } else {
+            html += '<span style="color:var(--panel-text-dim);">لم يتم رفع صورة بعد / No photo uploaded</span>';
+        }
+        html += '</div>';
+        html += '</div>';
+        html += '<a href="/images/ink-report-example.png" target="_blank" title="مثال: شكل التقرير المطلوب / Example report" style="flex:0 0 auto;display:block;border:1px solid rgba(245,158,11,0.35);border-radius:6px;overflow:hidden;background:rgba(245,158,11,0.04);text-decoration:none;">';
+        html += '<img src="/images/ink-report-example.png" alt="Example" style="display:block;width:180px;height:auto;">';
+        html += '</a>';
+        html += '</div>';
+        html += '</div>';
 
         html += '</div>';
         html += '</div>';
@@ -517,9 +568,8 @@
                     printer: select.value,
                     ink: config.ink,
                     is_set: config.is_set,
-                    qty: 1,
-                    extra_black: false,
-                    extra_black_qty: 0
+                    colors: [],
+                    photo: ''
                 });
                 renderInkContainer();
                 updateInkHiddenField();
@@ -559,27 +609,61 @@
     };
 
     window.removeInkPrinter = function (index) {
+        var removed = inkPrinters[index];
+        if (removed && removed.id) {
+            delete inkPrinterFiles[removed.id];
+        }
         inkPrinters.splice(index, 1);
         renderInkContainer();
         updateInkHiddenField();
     };
 
-    window.updateInkQty = function (index, value) {
-        inkPrinters[index].qty = parseInt(value) || 1;
+    window.updateInkPhoto = function (printerId, input) {
+        var preview = document.getElementById('ink_photo_preview_' + printerId);
+        if (input.files && input.files[0]) {
+            var file = input.files[0];
+            inkPrinterFiles[printerId] = file;
+            if (preview) {
+                preview.innerHTML = '<span style="color:#10b981;">📎 ' + file.name + ' (' + Math.round(file.size / 1024) + ' KB)</span>';
+            }
+        } else {
+            delete inkPrinterFiles[printerId];
+            if (preview) {
+                preview.innerHTML = '<span style="color:var(--panel-text-dim);">لم يتم رفع صورة بعد / No photo uploaded</span>';
+            }
+        }
+    };
+
+    window.addInkColor = function (index) {
+        var select = document.getElementById('ink_color_select_' + index);
+        if (!select || !select.value) {
+            alert('اختر لون اولاً');
+            return;
+        }
+        if (!inkPrinters[index].colors) {
+            inkPrinters[index].colors = [];
+        }
+        var exists = inkPrinters[index].colors.some(function (c) { return c.color === select.value; });
+        if (exists) {
+            return;
+        }
+        inkPrinters[index].colors.push({ color: select.value, qty: 1 });
+        renderInkContainer();
         updateInkHiddenField();
     };
 
-    window.toggleExtraBlack = function (index, checked) {
-        inkPrinters[index].extra_black = checked;
-        if (checked && !inkPrinters[index].extra_black_qty) {
-            inkPrinters[index].extra_black_qty = 1;
+    window.removeInkColor = function (index, colorIndex) {
+        if (inkPrinters[index] && inkPrinters[index].colors) {
+            inkPrinters[index].colors.splice(colorIndex, 1);
         }
         renderInkContainer();
         updateInkHiddenField();
     };
 
-    window.updateExtraBlackQty = function (index, value) {
-        inkPrinters[index].extra_black_qty = parseInt(value) || 1;
+    window.updateInkColorQty = function (index, colorIndex, value) {
+        if (inkPrinters[index] && inkPrinters[index].colors && inkPrinters[index].colors[colorIndex]) {
+            inkPrinters[index].colors[colorIndex].qty = parseInt(value) || 1;
+        }
         updateInkHiddenField();
     };
 
@@ -717,7 +801,9 @@
         };
 
         XMLHttpRequest.prototype.send = function (data) {
-            if (this._gasMethod && this._gasMethod.toUpperCase() === 'POST' && data instanceof FormData) {
+            var method = (this._gasMethod || '').toUpperCase();
+            var isWriteMethod = method === 'POST' || method === 'PUT' || method === 'PATCH';
+            if (isWriteMethod && data instanceof FormData) {
                 updateGasHiddenField();
                 updateInkHiddenField();
                 updateConsumableHiddenField();
@@ -733,6 +819,17 @@
                 if (inkField && inkField.value) {
                     data.set('ink_printers_json', inkField.value);
                     console.log('[Gas JS] Injected ink_printers_json into POST');
+                }
+                // Inject per-printer ink-level photos, indexed in the same order as the JSON
+                var injectedPhotos = 0;
+                inkPrinters.forEach(function (p, idx) {
+                    if (p && p.id && inkPrinterFiles[p.id]) {
+                        data.set('ink_photos[' + idx + ']', inkPrinterFiles[p.id]);
+                        injectedPhotos++;
+                    }
+                });
+                if (injectedPhotos > 0) {
+                    console.log('[Gas JS] Injected', injectedPhotos, 'ink-level photo(s)');
                 }
                 if (consumableField && consumableField.value) {
                     data.set('consumable_items_json', consumableField.value);
@@ -794,13 +891,23 @@
                         if (Array.isArray(parsedInk) && parsedInk.length > 0) {
                             inkPrinters = parsedInk.map(function (p) {
                                 var cartridge = PRINTER_CARTRIDGES[p.printer] || {};
+                                var colors = Array.isArray(p.colors) ? p.colors.map(function (c) {
+                                    return { color: c.color, qty: parseInt(c.qty) || 1 };
+                                }) : [];
+                                // Legacy records (single qty + extra_black) -> fold into a black entry
+                                if (colors.length === 0 && (p.qty || p.extra_black)) {
+                                    var blackQty = (parseInt(p.qty) || 0) + (p.extra_black ? (parseInt(p.extra_black_qty) || 0) : 0);
+                                    if (blackQty > 0) {
+                                        colors = [{ color: 'black', qty: blackQty }];
+                                    }
+                                }
                                 return {
+                                    id: nextPrinterId++,
                                     printer: p.printer || '',
                                     ink: p.ink || cartridge.ink || '',
                                     is_set: p.is_set !== undefined ? p.is_set : (cartridge.is_set || false),
-                                    qty: p.qty || 1,
-                                    extra_black: p.extra_black || false,
-                                    extra_black_qty: p.extra_black_qty || 1
+                                    colors: colors,
+                                    photo: p.photo || ''
                                 };
                             });
                             console.log('[Gas JS] Loaded existing ink printers:', inkPrinters.length);
