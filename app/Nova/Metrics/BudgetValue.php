@@ -2,77 +2,41 @@
 
 namespace App\Nova\Metrics;
 
+use App\Support\DashboardFilters;
+use App\Support\MaintenanceBudget;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Metrics\Value;
-use Laravel\Nova\Nova;
-use App\Models\Purchaseorder;
 
+/**
+ * Remaining 5M maintenance budget.
+ *
+ * Draws down for every Corrective work order that has approved costs — the
+ * spare parts issued against it AND the purchase orders raised for it. This
+ * used to count purchase orders only, so the card sat at the full 5M while the
+ * printed report showed the real (lower) figure. Both now read
+ * {@see \App\Support\MaintenanceBudget}, so they can never disagree again.
+ */
 class BudgetValue extends Value
 {
     public $refreshWhenActionRuns = true;
-    /**
-     * Calculate the value of the metric.
-     *
-     * @param  \Laravel\Nova\Http\Requests\NovaRequest  $request
-     * @return mixed
-     */
+    public $icon = 'briefcase';
+
     public function calculate(NovaRequest $request)
     {
-          $fixedCap = 5000000;
+        $budget = MaintenanceBudget::summary(null, new DashboardFilters($request));
 
-       $poSum = Purchaseorder::where('po_status','<>' ,'Canceled')->sum('po_price');
-        $result = $fixedCap - $poSum  ;
-        if (  $result >=0 )
-            {
-            return $this->result( $result) ->format([
-                    'thousandSeparated' => true,
-                  //  'mantissa' => 2,
-                ]) ->allowZeroResult() ->prefix('SR ');   //        ->currency('SAR');
-            }else 
-            {
-                $result = 0 ;
-                       return $this->result( $result) ->format([
-                    'thousandSeparated' => true,
-                  //  'mantissa' => 2,
-                ]) ->allowZeroResult() ->prefix('SR ');   //        ->currency('SAR');
-            }
-     
-        
-    
+        return $this->result($budget['remaining'])
+            ->format(['thousandSeparated' => true])
+            ->allowZeroResult()
+            ->prefix('SR ');
     }
 
-    /**
-     * Get the ranges available for the metric.
-     *
-     * @return array
-     */
-    public function ranges()
-    {
-        // return [
-        //     30 => Nova::__('30 Days'),
-        //     60 => Nova::__('60 Days'),
-        //     365 => Nova::__('365 Days'),
-        //     'TODAY' => Nova::__('Today'),
-        //     'MTD' => Nova::__('Month To Date'),
-        //     'QTD' => Nova::__('Quarter To Date'),
-        //     'YTD' => Nova::__('Year To Date'),
-        // ];
-    }
-
-    /**
-     * Determine the amount of time the results of the metric should be cached.
-     *
-     * @return \DateTimeInterface|\DateInterval|float|int|null
-     */
     public function cacheFor()
     {
-        // return now()->addMinutes(5);
     }
 
-     public function name()
+    public function name()
     {
-        return __('Budget Value');
+        return __('Remaining Budget');
     }
-
-     public $icon = 'briefcase';
 }

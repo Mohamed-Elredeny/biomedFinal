@@ -5,7 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Equipment;
 use App\Models\User;
 use App\Models\Workorder;
-use App\Notifications\PpmDueNotification;
+use App\Notifications\PpmMonthlyDigestNotification;
 use Illuminate\Console\Command;
 
 class CreatePpmWorkorders extends Command
@@ -41,9 +41,9 @@ class CreatePpmWorkorders extends Command
 
         $created = 0;
         $skipped = 0;
+        $perEngineer = []; // engineer_id => count
 
         foreach ($equipment as $equip) {
-            // Skip if WO already exists for this equipment+month+year
             $exists = Workorder::where('equipment_id', $equip->id)
                 ->where('type', 'PPM')
                 ->where('ppm_month', $month)
@@ -68,19 +68,29 @@ class CreatePpmWorkorders extends Command
                 'ppm_year'     => $year,
             ]);
 
-            // Send notifications
-            foreach ($admins as $admin) {
-                $admin->notify(new PpmDueNotification($equip, $monthName));
-            }
-
-            if ($engineer && $engineer->user) {
-                $engineer->user->notify(new PpmDueNotification($equip, $monthName));
+            if ($engineer) {
+                $perEngineer[$engineer->id] = ($perEngineer[$engineer->id] ?? 0) + 1;
             }
 
             $created++;
             $this->info("  Created PPM WO for: {$equip->code}" . ($engineer ? " → Engineer: {$engineer->name_en}" : ' (no engineer)'));
         }
 
-        $this->info("Done. Created: {$created}, Skipped (already exist): {$skipped}");
+        // Send one digest per engineer
+        foreach ($perEngineer as $engineerId => $count) {
+            $engineer = \App\Models\Engineer::with('user')->find($engineerId);
+            if ($engineer && $engineer->user) {
+                $engineer->user->notify(new PpmMonthlyDigestNotification($count, $monthName, $year));
+            }
+        }
+
+        // One admin digest with the global total
+        if ($created > 0) {
+            foreach ($admins as $admin) {
+                $admin->notify(new PpmMonthlyDigestNotification($created, $monthName, $year));
+            }
+        }
+
+        $this->info("Done. Created: {$created}, Skipped (already exist): {$skipped}, Engineers notified: " . count($perEngineer));
     }
 }

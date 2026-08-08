@@ -41,6 +41,12 @@ button[dusk="create-and-add-another-button"] {
     display: none !important;
 }
 
+/* Hide 'Update and Continue Editing' button on all edit forms */
+button[dusk="update-and-continue-editing-button"],
+[dusk="update-and-continue-editing-button"] {
+    display: none !important;
+}
+
 /* ══════════════════════════════════════════════════
    MOI Forensic Lab — Professional Light Mode
    Palette: Clean White + Navy (#1e3a5f) accent
@@ -168,11 +174,222 @@ button[dusk="create-and-add-another-button"] {
 :root:not(.dark) .ring-primary-200 { --tw-ring-color: rgba(30,58,95,0.20) !important; }
 :root:not(.dark) .ring-primary-300 { --tw-ring-color: rgba(30,58,95,0.30) !important; }
 
-/* Checkbox / Radio */
-:root:not(.dark) input[type="checkbox"]:checked,
-:root:not(.dark) input[type="radio"]:checked {
+/* ═══════════════════════════════════════════════
+   LOGO SIZING — control logo dimensions site-wide
+   Only target spans/SVGs that wrap our custom logo.
+   ═══════════════════════════════════════════════ */
+
+/* Nova's AppLogo span uses h-6 (sidebar) or h-8 (login).
+   We override with larger dimensions and auto width so the
+   logo image is fully visible. */
+
+/* Logo — default (sidebar): full width, short height */
+svg[viewBox="0 0 1536 1024"] {
+    display: block !important;
+    width: 100% !important;
+    height: 80px !important;
+    object-fit: cover !important;
+    object-position: center !important;
+}
+
+/* ═══════════════════════════════════════════════
+   WORKORDER PANELS — Light mode overrides
+   .wo-summary and .wo-timeline are rendered in dark mode only
+   by HasWorkflowTimeline trait. Override for light theme.
+   ═══════════════════════════════════════════════ */
+
+/* Summary card */
+:root:not(.dark) .wo-summary {
+    background: #ffffff !important;
+    border: 1px solid #e5e7eb !important;
+    width: 100% !important;
+}
+:root:not(.dark) .wo-summary-header {
+    background: #f9fafb !important;
+    border-bottom: 1px solid #e5e7eb !important;
+}
+:root:not(.dark) .wo-summary-header .wo-num {
+    color: #0f172a !important;
+}
+:root:not(.dark) .wo-summary-grid {
+    border-bottom: 1px solid #e5e7eb !important;
+}
+:root:not(.dark) .wo-summary-cell {
+    border-left: 1px solid #e5e7eb !important;
+}
+:root:not(.dark) .wo-summary-label {
+    color: #64748b !important;
+}
+:root:not(.dark) .wo-summary-value {
+    color: #0f172a !important;
+}
+@media(max-width:768px){
+    :root:not(.dark) .wo-summary-cell {
+        border-bottom: 1px solid #e5e7eb !important;
+    }
+}
+
+/* Timeline table */
+:root:not(.dark) .wo-timeline {
+    background: #ffffff !important;
+    border: 1px solid #e5e7eb !important;
+    width: 100% !important;
+}
+:root:not(.dark) .wo-timeline th {
+    background: #f9fafb !important;
+    color: #475569 !important;
+    border-bottom: 2px solid #e5e7eb !important;
+}
+:root:not(.dark) .wo-timeline td {
+    border-bottom: 1px solid #f1f5f9 !important;
+    color: #0f172a !important;
+}
+:root:not(.dark) .wo-timeline .badge-done {
+    background: #10b981 !important;
+    color: #fff !important;
+}
+:root:not(.dark) .wo-timeline .badge-current {
+    background: #f59e0b !important;
+    color: #fff !important;
+}
+:root:not(.dark) .wo-timeline .badge-pending {
+    background: #e5e7eb !important;
+    color: #64748b !important;
+}
+:root:not(.dark) .wo-timeline .badge-rejected {
+    background: #ef4444 !important;
+    color: #fff !important;
+}
+:root:not(.dark) .wo-timeline .row-done {
+    background: #ffffff !important;
+    color: #0f172a !important;
+}
+:root:not(.dark) .wo-timeline .row-current {
+    background: linear-gradient(135deg,#ecfdf5,#d1fae5) !important;
+    color: #047857 !important;
+}
+:root:not(.dark) .wo-timeline .row-pending {
+    background: #f9fafb !important;
+    color: #94a3b8 !important;
+}
+:root:not(.dark) .wo-timeline .row-rejected {
+    background: #fef2f2 !important;
+    color: #b91c1c !important;
+}
+
+/* Force parent flex rows that contain these panels to be full-width block */
+[dusk="ComputedField"]:has(.wo-summary),
+[dusk="ComputedField"]:has(.wo-timeline) {
+    display: block !important;
+    padding: 0 !important;
+}
+[dusk="ComputedField"]:has(.wo-summary) > *:not(:has(.wo-summary)),
+[dusk="ComputedField"]:has(.wo-timeline) > *:not(:has(.wo-timeline)) {
+    display: none !important;
+}
+[dusk="ComputedField"]:has(.wo-summary) > *:has(.wo-summary),
+[dusk="ComputedField"]:has(.wo-timeline) > *:has(.wo-timeline) {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+}
+
+/* Action bar */
+:root:not(.dark) #wo-action-bar {
+    border-top: 1px solid #e5e7eb !important;
+    background: #f9fafb !important;
+}
+
+/* ═══════════════════════════════════════════════
+   LOGIN PAGE — hide original logo above form,
+   inject as background image inside the form card
+   ═══════════════════════════════════════════════ */
+
+/* Hide Auth.vue's <div class="mx-auto py-8 max-w-sm flex justify-center">
+   which contains <AppLogo class="h-8"> */
+.py-8.max-w-sm.flex.justify-center:has(svg[viewBox="0 0 1536 1024"]) {
+    display: none !important;
+}
+
+/* Add logo as ::before of the login form (above Welcome Back heading) */
+form.shadow.rounded-lg::before,
+form[class*="rounded-lg"]:has(h2)::before {
+    content: '';
+    display: block;
+    width: 180px;
+    height: 100px;
+    margin: 0 auto 16px;
+    background-image: url('/images/logo.png');
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+/* Sidebar wrapper (h-6): full width, shorter height */
+span.h-6:has(> svg[viewBox="0 0 1536 1024"]) {
+    display: block !important;
+    height: 80px !important;
+    width: 100% !important;
+    overflow: hidden !important;
+}
+
+/* Login wrapper (h-8): half the previous height */
+span.h-8:has(> svg[viewBox="0 0 1536 1024"]) {
+    display: block !important;
+    height: 90px !important;
+    width: auto !important;
+    max-width: 300px !important;
+    margin: 0 auto !important;
+    overflow: hidden !important;
+}
+
+span.h-8 > svg[viewBox="0 0 1536 1024"] {
+    width: auto !important;
+    height: 90px !important;
+    max-width: 100% !important;
+    object-fit: contain !important;
+}
+
+/* Sidebar Link wrapper — take full sidebar width, center logo */
+header a:has(svg[viewBox="0 0 1536 1024"]) {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin: 0 auto !important;
+}
+
+/* Center the logo inside sidebar wrapper */
+span.h-6:has(> svg[viewBox="0 0 1536 1024"]) {
+    margin: 0 auto !important;
+}
+
+/* ═══════════════════════════════════════════════
+   CHECKBOX FIX — Light mode (covers both types)
+   1. Nova 4 index: <div role="checkbox" data-state="checked"> > <span class="bg-white">
+   2. Native forms: <input type="checkbox" class="checkbox">
+   ═══════════════════════════════════════════════ */
+
+/* Vue role-based checkbox: override inner span.bg-white ONLY (not label span) */
+:root:not(.dark) [role="checkbox"][data-state="checked"] > span.bg-white,
+:root:not(.dark) [role="checkbox"][data-state="indeterminate"] > span.bg-white {
     background-color: #1e3a5f !important;
     border-color: #1e3a5f !important;
+}
+
+/* Native checkbox / radio */
+:root:not(.dark) input[type="checkbox"]:checked,
+:root:not(.dark) input[type="radio"]:checked,
+:root:not(.dark) input.checkbox:checked {
+    background-color: #1e3a5f !important;
+    border-color: #1e3a5f !important;
+    color: #1e3a5f !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cpath d='M0 0h16v16H0z'/%3E%3Cpath fill='%23FFFFFF' fill-rule='nonzero' d='M5.695 7.28A1 1 0 0 0 4.28 8.696l2 2a1 1 0 0 0 1.414 0l4-4A1 1 0 0 0 10.28 5.28L6.988 8.574 5.695 7.28Z'/%3E%3C/g%3E%3C/svg%3E") !important;
+    background-size: cover !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
 }
 
 /* Focus ring */
@@ -287,6 +504,18 @@ button[dusk="create-and-add-another-button"] {
 
 :root:not(.dark) tbody tr:hover {
     background-color: rgba(30,58,95,0.03) !important;
+}
+
+/* Selected row highlight (JS adds .row-selected-js when checkbox is checked) */
+:root:not(.dark) tbody tr.row-selected-js > td,
+:root:not(.dark) tbody tr:has(.checkbox:checked) > td {
+    background-color: rgba(30,58,95,0.18) !important;
+    font-weight: 600 !important;
+    transition: background-color 0.15s ease !important;
+}
+:root:not(.dark) tbody tr.row-selected-js > td:first-child,
+:root:not(.dark) tbody tr:has(.checkbox:checked) > td:first-child {
+    box-shadow: inset 4px 0 0 #1e3a5f !important;
 }
 
 :root:not(.dark) td a.no-underline,
@@ -762,6 +991,18 @@ button[dusk="create-and-add-another-button"] {
     background-color: rgba(245,158,11,0.03) !important;
 }
 
+/* Selected row highlight — Dark mode */
+.dark tbody tr.row-selected-js > td,
+.dark tbody tr:has(input[type="checkbox"]:checked) > td {
+    background-color: rgba(245,158,11,0.18) !important;
+    color: #fef3c7 !important;
+    font-weight: 600 !important;
+}
+.dark tbody tr.row-selected-js > td:first-child,
+.dark tbody tr:has(input[type="checkbox"]:checked) > td:first-child {
+    box-shadow: inset 4px 0 0 #f59e0b !important;
+}
+
 /* ID column links → gold */
 .dark td a.no-underline,
 .dark td a[class*="text-primary"] {
@@ -1228,4 +1469,132 @@ button[data-action-id]:disabled {
 #dashboard-show-more-btn .arrow {
     font-size: 11px;
     transition: transform 0.3s ease;
+}
+
+/* ══════════════════════════════════════════════════
+   Header — Pin to TOP of viewport so it stays visible on scroll.
+   Nova ships <header class="... h-14 ..."> in normal document
+   flow inside MainHeader.vue, so it scrolls away. Force fixed
+   positioning and pad the content area below by header height.
+
+   DOM (from AppLayout.vue + MainHeader.vue):
+     #nova
+       └─ <div>           ← MainHeader root
+            └─ <header>    ← target
+       └─ <div dusk="content"> ← sibling, holds sidebar + main
+   ══════════════════════════════════════════════════ */
+#nova > div > header,
+#nova header.bg-white,
+#nova header.flex.items-center.h-14 {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: 40 !important;          /* above sidebar (z-index: 30) */
+    height: 56px !important;         /* matches Nova's h-14 (3.5rem) */
+}
+
+/* Push the content area down by header height so the sidebar
+   and main page body are not hidden under the now-fixed header.
+   `[dusk="content"]` is a SIBLING of the header wrapper so
+   padding here is the right surface. */
+#nova > [dusk="content"] {
+    padding-top: 56px !important;
+}
+
+/* ══════════════════════════════════════════════════
+   Sidebar — Pin to LEFT side and STICK to viewport on scroll
+   Nova ships the sidebar as `position: absolute` (Tailwind's
+   `lg:absolute`) anchored to top of the document. With our
+   `bottom: 0` override it stretched to the document bottom and
+   scrolled away with the page. Force `position: fixed` so it
+   stays pinned to the viewport, and pin everything to LEFT so
+   the layout matches LTR even under [dir="rtl"].
+   ══════════════════════════════════════════════════ */
+
+/* Match Nova's sidebar wrapper at ANY width — the rules inside
+   are guarded with min-width media queries where they actually
+   need to be (display, width). Position must be `fixed` whenever
+   the sidebar is on screen, period. */
+.lg\:absolute.left-0,
+[dir="rtl"] .lg\:absolute.left-0,
+[dusk="content"] > div.hidden.lg\:block.lg\:absolute {
+    position: fixed !important;
+    top: 56px !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: auto !important;
+    z-index: 30 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}
+
+@media (min-width: 1024px) {
+    /* Sidebar — explicitly visible, fixed to the left edge */
+    .lg\:absolute.left-0,
+    [dir="rtl"] .lg\:absolute.left-0,
+    [dusk="content"] > div.hidden.lg\:block.lg\:absolute {
+        display: block !important;
+        width: 15rem !important;
+    }
+
+    /* Content area — margin on the LEFT in both LTR and RTL */
+    [dir="rtl"] .lg\:ml-60,
+    .lg\:ml-60 {
+        margin-left: 15rem !important;
+        margin-right: 0 !important;
+    }
+
+    /* Header — flip to LTR direction in RTL so brand block sits
+       on the LEFT (above the sidebar) and search fills to the right.
+       Text inside individual children stays RTL via inheritance. */
+    [dir="rtl"] header {
+        direction: ltr !important;
+    }
+    [dir="rtl"] header .lg\:w-60,
+    [dir="rtl"] header > div:not(.lg\:w-60) {
+        direction: rtl !important;
+    }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   NOTIFICATIONS PANEL — two separate bugs, both only visible in RTL
+   Nova teleports a full-screen flex overlay to <body>:
+     body > div.fixed.flex.inset-0.z-20
+              ├─ div[dusk="notifications-backdrop"]   ← dimmer
+              └─ div.w-[20rem].ml-auto                ← the panel
+
+   1. STACKING — that overlay ships as `z-20`, but this file pins the
+      header at z-40 and the sidebar at z-30 (see "Sidebar — Pin to
+      LEFT" above), so the panel painted UNDERNEATH both. In LTR the
+      panel opens on the right over empty content so nothing overlaps
+      and the bug stays hidden; in RTL `ml-auto` puts it on the LEFT,
+      right on top of the sidebar, which then covers and clips it.
+
+   2. SIDE — this app keeps an LTR-style layout even under dir=rtl
+      (sidebar left, content right), so the panel must open on the
+      RIGHT like it does in LTR. Force the overlay to LTR to undo the
+      `ml-auto` flip, then restore RTL inside the panel for Arabic.
+
+   The `:has()` selector matches the overlay by its backdrop child
+   (Nova keeps `dusk` attributes in its production build, verified).
+   `body >` is the teleport target and keeps this from matching any
+   other full-screen overlay.
+   ───────────────────────────────────────────────────────────── */
+
+/* 1. Lift the whole overlay above the pinned header + sidebar. */
+body > div.fixed.inset-0:has(> [dusk="notifications-backdrop"]) {
+    z-index: 50 !important;
+}
+
+/* 2. RTL only — undo the ml-auto flip so the panel opens on the right. */
+[dir="rtl"] div.fixed.inset-0:has(> [dusk="notifications-backdrop"]) {
+    direction: ltr;
+}
+[dir="rtl"] div.fixed.inset-0:has(> [dusk="notifications-backdrop"]) > div:not([dusk="notifications-backdrop"]) {
+    direction: rtl;
+    /* Pin explicitly rather than relying on the inherited direction
+       to resolve `ml-auto` — the panel must hug the right edge. */
+    margin-left: auto !important;
+    margin-right: 0 !important;
 }

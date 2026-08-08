@@ -32,10 +32,15 @@ yarn-error.log
 
 # Project-specific excludes
 /old
-biomedFinal*.zip
-biomed*.zip
+*.zip
 /deploy-keys
 /.claude
+
+# Local database dumps — real user data, never commit
+*.sql
+
+# Excel lock files (created while a sheet is open)
+~$*.xls*
 
 # OS junk
 .DS_Store

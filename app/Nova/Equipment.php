@@ -91,6 +91,10 @@ class Equipment extends Resource
         //  $role=$request->user()->role ;
         $query = $query->where('retire', false)->where('transfer_out', false);
 
+        // A Central-Lab section user only ever sees their own section's devices.
+        // No-op for everyone else.
+        $query = $query->visibleTo($request->user());
+
         $role = $request->user()->roles()->first() ? $request->user()->roles()->first()->name : 'user';
 
         switch ($role) {
@@ -218,9 +222,11 @@ class Equipment extends Resource
                 Badge::make(__('PPM Status'), function () {
                     return $this->resource->ppm_status;
                 })->map([
-                            'Done' => 'success',
+                            'Done'     => 'success',
+                            'On Track' => 'success',
                             'Due Soon' => 'warning',
-                            'Overdue' => 'danger',
+                            'Overdue'  => 'danger',
+                            'N/A'      => 'info',
                         ])->onlyOnIndex(),
 
                 // V1-030: Latest Calibration Status
@@ -228,10 +234,12 @@ class Equipment extends Resource
                     $latestCalibration = $this->resource->calibrations()->latest()->first();
                     return $latestCalibration ? $latestCalibration->calibration_status : 'Unknown';
                 })->map([
-                            'Valid' => 'success',
+                            'Valid'         => 'success',
                             'Expiring Soon' => 'warning',
-                            'Expired' => 'danger',
-                            'Unknown' => 'info',
+                            'Expired'       => 'danger',
+                            'Unknown'       => 'info',
+                            'Pending'       => 'info',
+                            'Rejected'      => 'danger',
                         ])->onlyOnIndex(),
 
                 // V1-026: Open work orders count
@@ -241,6 +249,36 @@ class Equipment extends Resource
                 })->onlyOnIndex(),
 
                 BelongsTo::make(__('Site'), 'site', Site::class)->showOnPreview()->sortable()->filterable(),
+
+                Boolean::make(__('Central Lab Device'), 'is_central_lab')
+                    ->help(__('Tick if this device belongs to the Central Lab (eligible for auxiliary-device calibration requests)'))
+                    ->hideFromIndex()
+                    ->filterable(),
+
+                // The Central-Lab section that owns this device. Drives Calibration
+                // Form 2, every central-lab device picker, and which devices a
+                // section user is allowed to see (Equipment::scopeVisibleTo).
+                // Leaving it EMPTY is a real answer, not a gap: the device is
+                // shared lab kit (fume hood, freezer, oven …) and every section
+                // sees it.
+                Select::make(__('Lab Specialty'), 'lab_specialty')
+                    ->options(collect(\App\Models\Equipment::LAB_SECTIONS)->map(fn($l) => __($l))->all())
+                    ->displayUsingLabels()
+                    ->nullable()
+                    ->hideFromIndex()
+                    ->filterable()
+                    ->help(__('القسم المالك للجهاز داخل المختبر المركزي — يحدد من يراه ويظهر في نماذج المعايرة والجودة. اتركه فارغاً للأجهزة المشتركة (شفاطات، ثلاجات، أفران…) فتظهر لكل الشعب')),
+
+                Text::make(__('Contact Officer'), 'contact_officer')
+                    ->hideFromIndex()
+                    ->nullable()
+                    ->help(__('ضابط الاتصال — printed on Calibration Form 2 (admin-edited)')),
+
+                Text::make(__('Contact Number'), 'contact_number')
+                    ->hideFromIndex()
+                    ->nullable()
+                    ->help(__('رقم الاتصال — printed on Calibration Form 2 (admin-edited)')),
+
                 BelongsTo::make(__('Department'), 'department', Department::class)->sortable()->filterable()->showOnPreview()->showCreateRelationButton(),
 
                 BelongsTo::make(__('Equipname'), 'equipname', Equipname::class)->sortable()->filterable()->showOnPreview()->showCreateRelationButton(),
@@ -603,18 +641,25 @@ class Equipment extends Resource
 
                     Number::make(__('PPM NO'), 'ppm_no')->min(0)->max(12)->step(1)->sortable()->hideFromIndex(),
 
-                    Boolean::make(__('Jan'), 'jan')->sortable()->hideFromIndex(),
-                    Boolean::make(__('Feb'), 'feb')->sortable()->hideFromIndex(),
-                    Boolean::make(__('March'), 'march')->sortable()->hideFromIndex(),
-                    Boolean::make(__('April'), 'april')->sortable()->hideFromIndex(),
-                    Boolean::make(__('May'), 'may')->sortable()->hideFromIndex(),
-                    Boolean::make(__('June'), 'june')->sortable()->hideFromIndex(),
-                    Boolean::make(__('July'), 'july')->sortable()->hideFromIndex(),
-                    Boolean::make(__('Aug'), 'aug')->sortable()->hideFromIndex(),
-                    Boolean::make(__('Sep'), 'sep')->sortable()->hideFromIndex(),
-                    Boolean::make(__('Oct'), 'oct')->sortable()->hideFromIndex(),
-                    Boolean::make(__('Nov'), 'nov')->sortable()->hideFromIndex(),
-                    Boolean::make(__('Dec'), 'dec')->sortable()->hideFromIndex(),
+                    // A new device is due every month by default — untick any
+                    // month it should be skipped for. Nova posts 0 for an
+                    // unticked Boolean, so the create form has to seed these
+                    // itself; the matching column default (migration
+                    // 2026_08_03_000200) covers every other insert path
+                    // (importers, central-lab sync, seeders, raw SQL).
+                    Boolean::make(__('Jan'), 'jan')->default(true)->sortable()->hideFromIndex()
+                        ->help(__('الصيانة الوقائية مفعّلة لكل الشهور افتراضياً — أزل علامة أي شهر لا تلزم فيه')),
+                    Boolean::make(__('Feb'), 'feb')->default(true)->sortable()->hideFromIndex(),
+                    Boolean::make(__('March'), 'march')->default(true)->sortable()->hideFromIndex(),
+                    Boolean::make(__('April'), 'april')->default(true)->sortable()->hideFromIndex(),
+                    Boolean::make(__('May'), 'may')->default(true)->sortable()->hideFromIndex(),
+                    Boolean::make(__('June'), 'june')->default(true)->sortable()->hideFromIndex(),
+                    Boolean::make(__('July'), 'july')->default(true)->sortable()->hideFromIndex(),
+                    Boolean::make(__('Aug'), 'aug')->default(true)->sortable()->hideFromIndex(),
+                    Boolean::make(__('Sep'), 'sep')->default(true)->sortable()->hideFromIndex(),
+                    Boolean::make(__('Oct'), 'oct')->default(true)->sortable()->hideFromIndex(),
+                    Boolean::make(__('Nov'), 'nov')->default(true)->sortable()->hideFromIndex(),
+                    Boolean::make(__('Dec'), 'dec')->default(true)->sortable()->hideFromIndex(),
                 ]),
 
                 HasMany::make(__('Allworkorders'), 'allworkorders', Allworkorder::class),

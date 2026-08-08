@@ -177,7 +177,7 @@
             @forelse($workorders as $index => $wo)
             <tr>
                 <td>{{ $index + 1 }}</td>
-                <td>{{ $wo->no ?? $wo->id }}</td>
+                <td>{{ $wo->id }}</td>
                 <td>{{ $wo->wo_date ? $wo->wo_date->format('Y-m-d') : '-' }}</td>
                 <td>
                     @switch($wo->type)

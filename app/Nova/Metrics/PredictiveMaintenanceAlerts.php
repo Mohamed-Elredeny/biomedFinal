@@ -4,12 +4,14 @@ namespace App\Nova\Metrics;
 
 use App\Models\Equipment;
 use App\Models\Workorder;
+use App\Support\DashboardFilters;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Metrics\Value;
 
 class PredictiveMaintenanceAlerts extends Value
 {
     public $refreshWhenActionRuns = true;
+
     public function name()
     {
         return __('Predictive Maintenance Alerts');
@@ -17,13 +19,12 @@ class PredictiveMaintenanceAlerts extends Value
 
     public function calculate(NovaRequest $request)
     {
-        $flaggedCount = 0;
+        $flagged = 0;
 
-        $allEquipment = Equipment::where('retire', false)
-            ->where('eq_status', true)
-            ->get();
+        $eqQ = Equipment::where('retire', false)->where('eq_status', true);
+        (new DashboardFilters($request))->applyEquipment($eqQ);
 
-        foreach ($allEquipment as $equip) {
+        foreach ($eqQ->get() as $equip) {
             $failures = Workorder::where('equipment_id', $equip->id)
                 ->where('type', 'Corrective')
                 ->whereNotNull('wo_date')
@@ -39,18 +40,14 @@ class PredictiveMaintenanceAlerts extends Value
                     $intervals[] = $failures[$i + 1]->wo_date->diffInDays($failures[$i]->wo_date);
                 }
             }
-
             if (count($intervals) < 2) continue;
 
             $avgRecent = array_sum(array_slice($intervals, 0, 2)) / 2;
             $avgOlder = array_sum(array_slice($intervals, -2)) / 2;
-
-            if ($avgOlder > 0 && $avgRecent < $avgOlder * 0.7) {
-                $flaggedCount++;
-            }
+            if ($avgOlder > 0 && $avgRecent < $avgOlder * 0.7) $flagged++;
         }
 
-        return $this->result($flaggedCount)->allowZeroResult();
+        return $this->result($flagged)->allowZeroResult();
     }
 
     public function ranges()
@@ -60,7 +57,6 @@ class PredictiveMaintenanceAlerts extends Value
 
     public function cacheFor()
     {
-        return null;
     }
 
     public function uriKey()

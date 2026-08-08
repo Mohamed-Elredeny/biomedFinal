@@ -52,6 +52,8 @@ use App\Nova\CorrectiveWorkorder;
 use App\Nova\SupplyWorkorder;
 use App\Nova\ServicesWorkorder;
 use App\Nova\PPMWorkorder;
+use App\Nova\PpmCycle;
+use App\Nova\PpmCycleItem as PpmCycleItemResource;
 use App\Nova\Returnpart;
 use App\Nova\Returnedpart;
 use App\Nova\Attendance;
@@ -64,8 +66,9 @@ use App\Nova\TechConsumableRequest;
 use App\Nova\GasRequestResource;
 use App\Nova\SupplyVendorResource;
 use App\Nova\QualityFormResource;
+use App\Nova\ServiceProviderEvaluationResource;
+use App\Nova\AuxiliaryInstrumentResource;
 use App\Nova\EngineerPerformance;
-use App\Nova\EngineerVacationRequest;
 use App\Nova\LeaveRequest as LeaveRequestResource;
 
 use Illuminate\Http\Request;
@@ -104,11 +107,61 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
         Nova::style('nova-custom', public_path('css/nova-custom.css'));
 
         Nova::script('nova-brand', public_path('js/nova-brand.js'));
+        Nova::script('dashboard-filters', public_path('js/dashboard-filters.js'));
         Nova::script('dashboard-clicks', public_path('js/dashboard-clicks.js'));
         Nova::script('activity-timeline', public_path('js/activity-timeline.js'));
         Nova::script('dashboard-refresh', public_path('js/dashboard-refresh.js'));
         Nova::script('gas-items', public_path('js/gas-items.js'));
+        Nova::script('calibration-devices', public_path('js/calibration-devices.js'));
+        Nova::script('quality-form-devices', public_path('js/quality-form-devices.js'));
         Nova::script('wo-actions', public_path('js/wo-actions.js'));
+        Nova::script('attendance-buttons', public_path('js/attendance-buttons.js'));
+        Nova::script('reports-print-buttons', public_path('js/reports-print-buttons.js'));
+        Nova::script('selected-row-highlight', public_path('js/selected-row-highlight.js'));
+        Nova::script('login-logo-relocate', public_path('js/login-logo-relocate.js'));
+        Nova::script('reports-center', public_path('js/reports-center.js'));
+        Nova::script('reports-center-fab', public_path('js/reports-center-fab.js'));
+
+        // Main-dashboard KPI card → filtered work-order list. Keyed by the SAME
+        // __() names the metrics render, so it never drifts when a translation
+        // changes (the old hardcoded Arabic map in dashboard-clicks.js did). Each
+        // opens the matching WO resource with quick_status (open/closed/delayed).
+        Nova::serving(function () {
+            Nova::provideToScript(['dashboardCardLinks' => [
+                __('Open Cor Workorders')      => '/resources/corrective-workorders?quick_status=open',
+                __('Open Ppm Workorders')      => '/resources/p-p-m-workorders?quick_status=open',
+                __('Open Supply Workorders')   => '/resources/supply-workorders?quick_status=open',
+                __('Open Services Workorders') => '/resources/services-workorders?quick_status=open',
+
+                __('Closed') . ' ' . __('Corrective') . ' ' . __('Workorders') => '/resources/corrective-workorders?quick_status=closed',
+                __('Closed') . ' ' . __('PPM') . ' ' . __('Workorders')        => '/resources/p-p-m-workorders?quick_status=closed',
+                __('Closed') . ' ' . __('Supply') . ' ' . __('Workorders')     => '/resources/supply-workorders?quick_status=closed',
+                __('Closed') . ' ' . __('Services') . ' ' . __('Workorders')   => '/resources/services-workorders?quick_status=closed',
+
+                __('Delayed Workorder')          => '/resources/corrective-workorders?quick_status=delayed',
+                __('Delayed Ppm')                => '/resources/p-p-m-workorders?quick_status=delayed',
+                __('Delayed Supply Workorder')   => '/resources/supply-workorders?quick_status=delayed',
+                __('Delayed Services Workorder') => '/resources/services-workorders?quick_status=delayed',
+            ]]);
+        });
+
+        // Reports Center — register an Inertia page rendered inside the real Nova
+        // layout (sidebar + navbar). The page (see public/js/reports-center.js)
+        // embeds the filter panel from /reports/center.
+        $this->app->booted(function () {
+            if ($this->app->routesAreCached()) {
+                return;
+            }
+            Nova::router(['nova', \Laravel\Nova\Http\Middleware\Authenticate::class], 'reports-center')
+                ->group(function () {
+                    \Illuminate\Support\Facades\Route::get('/', function (\Laravel\Nova\Http\Requests\NovaRequest $request) {
+                        $user = $request->user();
+                        abort_unless($user && ($user->hasRole('admin') || $user->hasRole('superadmin')), 403);
+
+                        return inertia('ReportsCenter', ['embedUrl' => '/reports/center']);
+                    });
+                });
+        });
 
         Nova::footer(function ($request) {
             return Blade::render('footer');
@@ -135,9 +188,12 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                             MenuItem::resource(CorrectiveWorkorder::class),
                             MenuItem::resource(SupplyWorkorder::class),
                             MenuItem::resource(ServicesWorkorder::class),
-                            MenuItem::resource(PPMWorkorder::class),
                         ])->icon('tag')->collapsable(),
-                        MenuSection::resource(Ppm::class)->icon('view-grid'),
+                        MenuSection::make(__('PPM'), [
+                            MenuItem::resource(Ppm::class),
+                            MenuItem::resource(PpmCycleItemResource::class),
+                        ])->icon('view-grid')->collapsable(),
+                        MenuSection::resource(CalibrationResource::class)->icon('shield-check'),
                         MenuSection::resource(Equipment::class)->icon('desktop-computer'),
                         MenuSection::resource(Attendance::class)->icon('user-circle'),
                         MenuSection::resource(LeaveRequestResource::class)->icon('calendar'),
@@ -159,9 +215,12 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                             MenuItem::resource(CorrectiveWorkorder::class),
                             MenuItem::resource(SupplyWorkorder::class),
                             MenuItem::resource(ServicesWorkorder::class),
-                            MenuItem::resource(PPMWorkorder::class),
                         ])->icon('tag')->collapsable(),
-                        MenuSection::resource(Ppm::class)->icon('view-grid'),
+                        MenuSection::make(__('PPM'), [
+                            MenuItem::resource(Ppm::class),
+                            MenuItem::resource(PpmCycleItemResource::class),
+                        ])->icon('view-grid')->collapsable(),
+                        MenuSection::resource(CalibrationResource::class)->icon('shield-check'),
                         MenuSection::resource(Equipment::class)->icon('desktop-computer'),
                         MenuSection::resource(Attendance::class)->icon('user-circle'),
                         MenuSection::resource(LeaveRequestResource::class)->icon('calendar'),
@@ -187,9 +246,11 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                             MenuItem::resource(CorrectiveWorkorder::class),
                             MenuItem::resource(SupplyWorkorder::class),
                             MenuItem::resource(ServicesWorkorder::class),
-                            MenuItem::resource(PPMWorkorder::class),
                         ])->icon('tag')->collapsable(),
-                        MenuSection::resource(Ppm::class)->icon('view-grid'),
+                        MenuSection::make(__('PPM'), [
+                            MenuItem::resource(Ppm::class),
+                            MenuItem::resource(PpmCycleItemResource::class),
+                        ])->icon('view-grid')->collapsable(),
                         MenuSection::resource(Equipment::class)->icon('desktop-computer'),
                         MenuSection::make(__('Consumable Requests'), [
                             MenuItem::resource(GasRequest::class),
@@ -261,9 +322,11 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                             MenuItem::resource(CorrectiveWorkorder::class),
                             MenuItem::resource(SupplyWorkorder::class),
                             MenuItem::resource(ServicesWorkorder::class),
-                            MenuItem::resource(PPMWorkorder::class),
                         ])->icon('tag')->collapsable(),
-                        MenuSection::resource(Ppm::class)->icon('view-grid'),
+                        MenuSection::make(__('PPM'), [
+                            MenuItem::resource(Ppm::class),
+                            MenuItem::resource(PpmCycleItemResource::class),
+                        ])->icon('view-grid')->collapsable(),
                         MenuSection::resource(Equipment::class)->icon('desktop-computer'),
                         MenuSection::make(__('Profile'), [
                             MenuItem::make(__('Show Profile'), '/resources/users/' . $request->user()->id),
@@ -293,18 +356,31 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
             switch ($role) {
                 case 'user':
                 case 'manager':
+                    // Same per-user grants كبير المهندسين has always had; an
+                    // admin can now narrow any account the same way.
+                    $woUser = $request->user();
+                    $woMenuItems = [];
+                    if ($woUser->canViewWorkorderType('Corrective')) {
+                        $woMenuItems[] = MenuItem::resource(CorrectiveWorkorder::class);
+                    }
+                    if ($woUser->canViewWorkorderType('Supply')) {
+                        $woMenuItems[] = MenuItem::resource(SupplyWorkorder::class);
+                    }
+                    if ($woUser->canViewWorkorderType('Services')) {
+                        $woMenuItems[] = MenuItem::resource(ServicesWorkorder::class);
+                    }
+
                     return [
                         MenuSection::make(__('Dashboards'), [
                             Menuitem::dashboard(Main::class)->name(__('Main Dashboard')),
                         ])->icon('home')->collapsable(),
 
-                        MenuSection::make(__('Work Orders'), [
-                            MenuItem::resource(CorrectiveWorkorder::class),
-                            MenuItem::resource(SupplyWorkorder::class),
-                            MenuItem::resource(ServicesWorkorder::class),
-                            MenuItem::resource(PPMWorkorder::class),
-                        ])->icon('tag')->collapsable(),
-                        MenuSection::resource(Ppm::class)->icon('view-grid'),
+                        MenuSection::make(__('Work Orders'), $woMenuItems)->icon('tag')->collapsable(),
+                        MenuSection::make(__('PPM'), [
+                            MenuItem::resource(Ppm::class),
+                            MenuItem::resource(PpmCycleItemResource::class),
+                        ])->icon('view-grid')->collapsable(),
+                        MenuSection::resource(CalibrationResource::class)->icon('shield-check'),
                         MenuSection::resource(Equipment::class)->icon('desktop-computer'),
                         MenuSection::resource(Attendance::class)->icon('user-circle'),
                         MenuSection::resource(LeaveRequestResource::class)->icon('calendar'),
@@ -321,9 +397,8 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                     if ($user->canViewWorkorderType('Corrective')) {
                         $woMenuItems[] = MenuItem::resource(CorrectiveWorkorder::class);
                     }
-                    if ($user->canViewWorkorderType('PPM')) {
-                        $woMenuItems[] = MenuItem::resource(PPMWorkorder::class);
-                    }
+                    // PPM is no longer a workorder type — the new PpmCycle/PpmCycleItem
+                    // resources live in their own "PPM" menu section below.
                     if ($user->canViewWorkorderType('Supply')) {
                         $woMenuItems[] = MenuItem::resource(SupplyWorkorder::class);
                     }
@@ -337,7 +412,12 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                         ])->icon('home')->collapsable(),
 
                         MenuSection::make(__('Work Orders'), $woMenuItems)->icon('tag')->collapsable(),
-                        MenuSection::resource(Ppm::class)->icon('view-grid'),
+                        MenuSection::make(__('PPM'), [
+                            MenuItem::resource(Ppm::class),
+                            MenuItem::resource(PpmCycleItemResource::class),
+                        ])->icon('view-grid')->collapsable(),
+                        MenuSection::resource(CalibrationResource::class)->icon('shield-check'),
+                        MenuSection::resource(QualityFormResource::class)->icon('clipboard-list'),
                         MenuSection::resource(Equipment::class)->icon('desktop-computer'),
                         MenuSection::resource(Attendance::class)->icon('user-circle'),
                         MenuSection::resource(Monthlyreport::class)->icon('document'),
@@ -361,9 +441,12 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                             MenuItem::resource(CorrectiveWorkorder::class),
                             MenuItem::resource(SupplyWorkorder::class),
                             MenuItem::resource(ServicesWorkorder::class),
-                            MenuItem::resource(PPMWorkorder::class),
                         ])->icon('tag')->collapsable(),
-                        MenuSection::resource(Ppm::class)->icon('view-grid'),
+
+                        // Engineer sees a single flat "PPM" entry — their devices
+                        // for the current month. No "cycle" concept exposed.
+                        MenuSection::resource(PpmCycleItemResource::class)->icon('view-grid'),
+                        MenuSection::resource(CalibrationResource::class)->icon('shield-check'),
                         MenuSection::resource(Equipment::class)->icon('desktop-computer'),
                         MenuSection::resource(Attendance::class)->icon('user-circle'),
                         MenuSection::resource(Monthlyreport::class)->icon('document'),
@@ -391,21 +474,26 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                             MenuItem::resource(CorrectiveWorkorder::class),
                             MenuItem::resource(SupplyWorkorder::class),
                             MenuItem::resource(ServicesWorkorder::class),
-                            MenuItem::resource(PPMWorkorder::class),
                         ])->icon('tag')->collapsable(),
 
-                        // PPM + MonthPPM together
+                        // PPM section — two entries only:
+                        //   Ppm           → admin scheduling list + "Add to Current Month PPM" action
+                        //   PpmCycleItem  → current-month device list (engineer + oversight)
+                        // PpmCycle is an internal aggregate; not in the menu.
                         MenuSection::make(__('PPM'), [
                             MenuItem::resource(Ppm::class),
-                            MenuItem::resource(Monthppm::class),
+                            MenuItem::resource(PpmCycleItemResource::class),
                         ])->icon('view-grid')->collapsable(),
-
-                        MenuSection::resource(Equipment::class)->icon('desktop-computer'),
 
                         // Calibration + Quality Forms together
                         MenuSection::make(__('Calibration / Quality'), [
                             MenuItem::resource(CalibrationResource::class),
+                            MenuItem::resource(AuxiliaryInstrumentResource::class),
                             MenuItem::resource(QualityFormResource::class),
+                            MenuItem::resource(ServiceProviderEvaluationResource::class),
+                            // The 1027/1·2·3 calibration forms now live inside each
+                            // calibration Quality Form (CAL-001/2/3 → collective print),
+                            // so the standalone "/calibration-forms" tab was removed.
                         ])->icon('shield-check')->collapsable(),
 
                         MenuSection::make(__('Consumable Requests'), [
@@ -432,28 +520,20 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
 
                         MenuSection::resource(User::class)->icon('user-group'),
 
-                        // متابعة المهندسين - Attendance, Vacations, Performance
+                        // متابعة المهندسين - Attendance, Leave, Performance
                         MenuSection::make(__('Engineer Tracking'), [
                             MenuItem::resource(LeaveRequestResource::class),
                             MenuItem::resource(Attendance::class),
-                            MenuItem::resource(EngineerVacationRequest::class),
                             MenuItem::resource(EngineerPerformance::class),
                         ])->icon('user-circle')->collapsable(),
 
                         // Other: Project Resources, Reports, Archive, Monthly Report, Activity Log
                         MenuSection::make(__('Other'), [
+                            MenuItem::resource(Equipment::class),
                             MenuItem::resource(Monthlyreport::class),
                             MenuItem::resource(ActivityLog::class),
 
-                            MenuSection::make(__('Reports'), [
-                                MenuItem::externalLink(__('Delayed Workorders'), '/reports/delayedwo')->openInNewTab(),
-                                MenuItem::externalLink(__('Urgent Workorders'), '/reports/urgentwo')->openInNewTab(),
-                                MenuItem::externalLink(__('Equipment under warranty'), '/reports/warrantyeq')->openInNewTab(),
-                                MenuItem::link(__('Workorders Report'), '/reports/select/workorders'),
-                                MenuItem::link(__('Equipment Report'), '/reports/equipment'),
-                                MenuItem::link(__('Consumables Report'), '/reports/select/consumables'),
-                                MenuItem::link(__('Engineers Performance'), '/reports/select/engineers'),
-                            ])->icon('presentation-chart-bar')->collapsable(),
+                            MenuItem::link(__('Reports'), '/reports-center'),
 
                             MenuSection::make(__('Archive'), [
                                 MenuItem::resource(Allworkorder::class),
@@ -532,10 +612,12 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                             MenuItem::resource(CorrectiveWorkorder::class),
                             MenuItem::resource(SupplyWorkorder::class),
                             MenuItem::resource(ServicesWorkorder::class),
-                            MenuItem::resource(PPMWorkorder::class),
                         ])->icon('tag')->collapsable(),
 
-                        MenuSection::resource(Ppm::class)->icon('view-grid'),
+                        MenuSection::make(__('PPM'), [
+                            MenuItem::resource(Ppm::class),
+                            MenuItem::resource(PpmCycleItemResource::class),
+                        ])->icon('view-grid')->collapsable(),
                         MenuSection::resource(Equipment::class)->icon('desktop-computer'),
 
                         MenuSection::make(__('Ware House'), [
@@ -670,10 +752,12 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                             MenuItem::resource(CorrectiveWorkorder::class),
                             MenuItem::resource(SupplyWorkorder::class),
                             MenuItem::resource(ServicesWorkorder::class),
-                            MenuItem::resource(PPMWorkorder::class),
                         ])->icon('tag')->collapsable(),
 
-                        MenuSection::resource(Ppm::class)->icon('view-grid'),
+                        MenuSection::make(__('PPM'), [
+                            MenuItem::resource(Ppm::class),
+                            MenuItem::resource(PpmCycleItemResource::class),
+                        ])->icon('view-grid')->collapsable(),
                         MenuSection::resource(Equipment::class)->icon('desktop-computer'),
 
                         MenuSection::make(__('Ware House'), [
@@ -803,6 +887,22 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
             ->withAuthenticationRoutes(default: true)
             // ->withPasswordResetRoutes()
             ->register();
+
+        // Our login POST must be registered AFTER Nova's to take effect.
+        // RouteCollection keys on $routes[$method][$domainAndUri], so an
+        // identical method+URI REPLACES the earlier entry — the last
+        // registration wins, not the first. (Verified with route:list.)
+        // Same name so route('nova.login') keeps resolving; there is no
+        // duplicate to clash, since this replaces Nova's entry outright.
+        //
+        // It adds one thing: an inactive account is turned away at the login
+        // form with a readable message instead of authenticating and then
+        // hitting a bare 403 from the `viewNova` gate.
+        // See App\Http\Controllers\Auth\NovaLoginController.
+        \Illuminate\Support\Facades\Route::middleware(['nova'])
+            ->prefix(Nova::path())
+            ->post('/login', [\App\Http\Controllers\Auth\NovaLoginController::class, 'login'])
+            ->name('nova.login');
     }
 
     /**

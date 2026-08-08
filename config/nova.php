@@ -1,11 +1,11 @@
 <?php
 
+use App\Http\Middleware\HandleNovaInertiaRequests;
 use Laravel\Nova\Actions\ActionResource;
 use Laravel\Nova\Http\Middleware\Authenticate;
 use Laravel\Nova\Http\Middleware\Authorize;
 use Laravel\Nova\Http\Middleware\BootTools;
 use Laravel\Nova\Http\Middleware\DispatchServingNovaEvent;
-use Laravel\Nova\Http\Middleware\HandleInertiaRequests;
 
 return [
 
@@ -21,6 +21,20 @@ return [
     */
 
     'license_key' => env('NOVA_LICENSE_KEY'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Nova Online License Verification
+    |--------------------------------------------------------------------------
+    |
+    | Nova re-verifies the license key above by calling nova.laravel.com from
+    | inside the request cycle. This server has no outbound internet access, so
+    | that call stalls for the full connect timeout before a page can render.
+    | Leave this false to skip it; see App\Http\Middleware\HandleNovaInertiaRequests.
+    |
+    */
+
+    'verify_license_online' => env('NOVA_VERIFY_LICENSE', false),
 
     /*
     |--------------------------------------------------------------------------
@@ -100,7 +114,7 @@ return [
 
     'middleware' => [
         'web',
-        HandleInertiaRequests::class,
+        HandleNovaInertiaRequests::class,
         DispatchServingNovaEvent::class,
         BootTools::class,
     ],

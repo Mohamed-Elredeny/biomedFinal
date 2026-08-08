@@ -2,15 +2,20 @@
 namespace App\Nova;
 
 use App\Nova\Actions\ApproveWorkorder;
+use App\Nova\Actions\RejectWorkorder;
+use App\Nova\Actions\ConfirmByEngineerManager;
+use App\Nova\Actions\RejectByEngineerManager;
 use App\Nova\Actions\EngineerManagerResolve;
+use App\Nova\Actions\ResumeFromHold;
 use App\Nova\Actions\EscalateToEngineerManager;
 use App\Nova\Actions\PrintWorkorder;
-use App\Nova\Actions\ResolveByZoneEngineer;
 use App\Nova\Actions\WorkorderExport;
 use App\Nova\Actions\ConfirmWorkorder;
 use App\Nova\Actions\ChangeWorkorderEngineer;
 use App\Nova\Actions\ChangeWorkorderStatus;
 use App\Nova\Actions\CloseWorkorderRequest;
+use App\Nova\Filters\Site;
+use App\Nova\Filters\WorkorderStatusScope;
 use App\Nova\Traits\HasWorkflowTimeline;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -55,7 +60,18 @@ class ServicesWorkorder extends Resource
     {
         $query = $query->where('type', 'Services');
 
+        // Dashboard card drill-down (quick_status + zone/date), no-op when absent.
+        \App\Support\DashboardFilters::applyDrilldown($query, $request);
+
         $user = $request->user();
+
+        // An admin can deny this work-order type to ANY account, not just to
+        // كبير المهندسين (Users → Actions → «إدارة الصلاحيات»). Unconfigured
+        // accounts are unrestricted, so this is a no-op for almost everyone.
+        if (! $user->canViewWorkorderType('Services')) {
+            return $query->whereRaw('0 = 1');
+        }
+
         $role = $user->roles()->first() ? $user->roles()->first()->name : 'user';
 
         switch ($role) {
@@ -72,25 +88,24 @@ class ServicesWorkorder extends Resource
                 }
                 return $query->whereRaw('0 = 1');
             case 'engineer_manager':
-                // Engineer Manager - sees ALL sites but only allowed WO types
-                if (!$user->canViewWorkorderType('Services')) {
-                    return $query->whereRaw('0 = 1');
-                }
-                // No site filter - sees all Services WOs across all sites
-                break;
+                // Sees every zone unless an admin narrowed them to some.
+                return $query->inZonesOf($user)->inSectionOf($user);
             case 'user':
             case 'manager':
                 [$hUserIds, ] = static::getHandoverIds($user);
-                if ($site = $user->site) {
-                    $siteId = $site->id;
-                    return $query->where(function ($q) use ($user, $siteId, $hUserIds) {
+                // Own zone, plus any extra zones an admin granted (user_zones).
+                $siteIds = $user->allowedSiteIds() ?: ($user->site ? [$user->site->id] : []);
+                if ($siteIds) {
+                    return $query->where(function ($q) use ($user, $siteIds, $hUserIds) {
                         $q->where('user_id', $user->id)
-                          ->orWhereHas('user', fn($u) => $u->where('site_id', $siteId))
-                          ->orWhereHas('equipment', fn($eq) => $eq->where('site_id', $siteId));
+                          ->orWhereHas('user', fn($u) => $u->whereIn('site_id', $siteIds))
+                          ->orWhereHas('equipment', fn($eq) => $eq->whereIn('site_id', $siteIds));
                         if ($hUserIds->isNotEmpty()) {
                             $q->orWhereIn('user_id', $hUserIds);
                         }
-                    });
+                    })
+                        // Inside the Central Lab the chain runs per section, not per site.
+                        ->inSectionOf($user);
                 }
                 break;
         }
@@ -108,9 +123,10 @@ class ServicesWorkorder extends Resource
         return '/resources/' . static::uriKey();
     }
 
+    /** Service requests are raised by the requesting side only (never engineers). */
     public static function authorizedToCreate(Request $request)
     {
-        return true;
+        return (bool) $request->user()?->canCreateWorkorderRequest();
     }
 
     private function isAdmin($request)
@@ -142,7 +158,7 @@ class ServicesWorkorder extends Resource
         }
 
         return [
-            'wo_no' => $wo->no ?? ('WO-' . $wo->id),
+            'wo_no' => $wo->id,
             'type' => $wo->type ?? '-',
             'status' => $wo->wo_status ?? 'New',
             'priority' => $wo->priority ?? 'Normal',
@@ -179,30 +195,34 @@ class ServicesWorkorder extends Resource
             return $this->renderTimelineTable($stages);
         }
 
-        $eAssigned = (bool) $wo->engineer_id;
-        $stages[] = $this->makeStage(__('Engineer Assignment'), $eAssigned, $eAssigned ? __('Assigned') : '-', $wo->engineer->name_en ?? '-', $wo->assigned_to_engineer_at);
+        foreach ($this->buildEngineerStages($wo) as $engineerStage) {
+            $stages[] = $engineerStage;
+        }
 
-        $awaitingConfirm = $wo->wo_status === 'Awaiting Confirmation';
-        $confirmed = (bool) $wo->confirmed_by_engineer_at;
-        $stages[] = $this->makeStage(__('Engineer Confirmation'), $confirmed, $confirmed ? __('Confirmed') : ($awaitingConfirm ? __('Pending') : '-'), $wo->engineer->name_en ?? '-', $wo->confirmed_by_engineer_at);
+        $escalated = $this->engineerManagerInvolved($wo);
 
-        $zResolved = (bool) $wo->zone_engineer_resolved_at;
-        $escalated = (bool) $wo->escalated_to_central_at;
-        $stages[] = $this->makeStage(__('Zone Engineer'), $zResolved || $escalated, $zResolved ? __('Resolved') : ($escalated ? __('Escalated') : '-'), $wo->engineer->name_en ?? '-', $zResolved ? $wo->zone_engineer_resolved_at : ($escalated ? $wo->escalated_to_central_at : null));
+        if ($escalated || in_array($wo->wo_status, ['Escalated to Engineer Manager', 'Engineer Manager Resolved'])) {
+            $emConfirmed = (bool) $wo->confirmed_by_engineer_manager_at;
+            $emRejected = $wo->approval_status === 'Rejected' && $wo->approved_at_engineer_manager && !$emConfirmed;
+            $stages[] = $this->makeStage(
+                __('Engineer Manager Confirmation'),
+                $emConfirmed || $emRejected,
+                $emRejected ? __('Rejected') : ($emConfirmed ? __('Confirmed') : __('Pending')),
+                $wo->confirmedByEngineerManager?->name ?? ($wo->engineerManager?->name ?? '-'),
+                $emConfirmed ? $wo->confirmed_by_engineer_manager_at : ($emRejected ? $wo->approved_at_engineer_manager : null),
+                $emRejected ? 'rejected' : null
+            );
+        }
 
         if ($escalated || in_array($wo->wo_status, ['Escalated to Engineer Manager', 'Engineer Manager Resolved'])) {
             $cResolved = (bool) $wo->central_engineer_resolved_at;
             $emAction = $cResolved ? __('Resolved') : '-';
-            $stages[] = $this->makeStage(__('Engineer Manager'), $cResolved, $emAction, $wo->centralEngineer->name_en ?? ($wo->engineerManager->name ?? '-'), $cResolved ? $wo->central_engineer_resolved_at : null);
+            $cResolvedByName = $wo->centralEngineerResolvedBy->name ?? ($wo->centralEngineer->name_en ?? ($wo->engineerManager->name ?? '-'));
+            $stages[] = $this->makeStage(__('Engineer Manager'), $cResolved, $emAction, $cResolvedByName, $cResolved ? $wo->central_engineer_resolved_at : null);
         }
 
-        if ($wo->wo_status === 'Hold' && $wo->hold_reason) {
-            $holdReasonLabels = [
-                'awaiting_vendor_diagnosis' => __('Awaiting vendor diagnosis'),
-                'awaiting_spare_part_arrival' => __('Awaiting spare parts arrival'),
-            ];
-            $holdDisplay = $holdReasonLabels[$wo->hold_reason] ?? $wo->hold_reason;
-            $stages[] = $this->makeStage(__('Hold'), false, $holdDisplay, $wo->engineerManager->name ?? ($wo->engineer->name_en ?? '-'), null);
+        foreach ($this->buildHoldStages($wo) as $holdStage) {
+            $stages[] = $holdStage;
         }
 
         $closedByName = $wo->closedByUser->name ?? '-';
@@ -227,8 +247,6 @@ class ServicesWorkorder extends Resource
 
             // ── INDEX COLUMNS ──
             ID::make(__('WO'), 'id')->sortable()->showOnPreview()->hideWhenCreating(),
-
-            Text::make(__('WO No'), 'no')->onlyOnIndex()->sortable(),
 
             Text::make(__('Service Item'), function () {
                 return $this->resource->service_item ?? '-';
@@ -309,14 +327,13 @@ class ServicesWorkorder extends Resource
             // Equipment — select with all items visible + search (before Service Item)
             Select::make(__('Equipment'), 'equipment_id')
                 ->options(function () {
-                    $user = auth()->user();
-                    $query = \App\Models\Equipment::query();
-                    if ($user && !$user->hasRole('admin') && !$user->hasRole('superadmin')) {
-                        if ($user->site) {
-                            $query->where('site_id', $user->site->id);
-                        }
-                    }
-                    return $query->with('equipname:id,name_en')->orderBy('code')->get()
+                    // Scoped to the request (requester's site + lab section),
+                    // not to whoever opened the screen, so every role editing
+                    // the same order is offered the same devices.
+                    // See Equipment::scopeForWorkorderOf().
+                    return \App\Models\Equipment::query()
+                        ->forWorkorderOf($this->resource, auth()->user())
+                        ->with('equipname:id,name_en')->orderBy('code')->get()
                         ->mapWithKeys(fn($eq) => [
                             $eq->id => $eq->code . ' - ' . ($eq->equipname?->name_en ?? ''),
                         ])->toArray();
@@ -443,9 +460,6 @@ class ServicesWorkorder extends Resource
                         && !in_array($this->resource->wo_status, ['New', null])
                     ),
 
-                Text::make(__('WO No'), 'no')->onlyOnDetail()
-                    ->canSee(fn($r) => !in_array($this->resource->wo_status, ['New', null])),
-
                 Textarea::make(__('Rejection / Hold Reason'), 'hold_reason')
                     ->onlyOnDetail()->alwaysShow()
                     ->canSee(fn($r) => !in_array($this->resource->wo_status, ['New', null])),
@@ -490,7 +504,10 @@ class ServicesWorkorder extends Resource
 
     public function filters(NovaRequest $request)
     {
-        return [];
+        return [
+            new WorkorderStatusScope(),
+            new Site(),
+        ];
     }
 
     public function lenses(NovaRequest $request)
@@ -504,12 +521,15 @@ class ServicesWorkorder extends Resource
             (new PrintWorkorder),
             (new ConfirmWorkorder),
             (new ApproveWorkorder),
+            (new RejectWorkorder),
             (new WorkorderExport),
             (new ChangeWorkorderStatus),
             (new ChangeWorkorderEngineer),
-            (new ResolveByZoneEngineer),
             (new EscalateToEngineerManager),
+            (new ConfirmByEngineerManager),
+            (new RejectByEngineerManager),
             (new EngineerManagerResolve),
+            (new ResumeFromHold),
             (new CloseWorkorderRequest),
         ];
     }

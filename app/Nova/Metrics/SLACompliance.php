@@ -3,13 +3,14 @@
 namespace App\Nova\Metrics;
 
 use App\Models\Workorder;
+use App\Support\DashboardFilters;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Metrics\Value;
-use Illuminate\Support\Facades\DB;
 
 class SLACompliance extends Value
 {
     public $refreshWhenActionRuns = true;
+
     public function name()
     {
         return __('SLA Compliance (60 days)');
@@ -17,24 +18,24 @@ class SLACompliance extends Value
 
     public function calculate(NovaRequest $request)
     {
-        $total = Workorder::where('type', 'Corrective')
-            ->whereNotNull('closed_at')
-            ->whereYear('wo_date', now()->year)
-            ->count();
+        $filters = new DashboardFilters($request);
 
+        $base = Workorder::where('type', 'Corrective')->whereNotNull('closed_at');
+        if ($filters->hasDateRange()) {
+            $filters->applyWorkorder($base);
+        } else {
+            $base->whereYear('wo_date', now()->year);
+            $filters->applyWorkorder($base);
+        }
+
+        $total = (clone $base)->count();
         if ($total === 0) {
             return $this->result(100)->suffix('%')->allowZeroResult();
         }
 
-        $withinSla = Workorder::where('type', 'Corrective')
-            ->whereNotNull('closed_at')
-            ->whereYear('wo_date', now()->year)
-            ->whereRaw('DATEDIFF(closed_at, wo_date) <= 60')
-            ->count();
+        $withinSla = (clone $base)->whereRaw('DATEDIFF(closed_at, wo_date) <= 60')->count();
 
-        $percentage = round(($withinSla / $total) * 100, 1);
-
-        return $this->result($percentage)->suffix('%');
+        return $this->result(round(($withinSla / $total) * 100, 1))->suffix('%');
     }
 
     public function ranges()
@@ -44,7 +45,6 @@ class SLACompliance extends Value
 
     public function cacheFor()
     {
-        return now()->addMinute();
     }
 
     public function uriKey()

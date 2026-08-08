@@ -1,0 +1,842 @@
+[
+    {
+        "id": 1,
+        "instrument_name": "Pipette 0.2-2ul",
+        "section": "dna_casework",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 2,
+        "instrument_name": "Pipette 0.2-2ul",
+        "section": "dna_database",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 3,
+        "instrument_name": "Pipette 0.5-10ul",
+        "section": "dna_casework",
+        "quantity": 4,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 4,
+        "instrument_name": "Pipette 0.5-10ul",
+        "section": "dna_database",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 6,
+        "instrument_name": "Pipette 1-10ul",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 7,
+        "instrument_name": "Pipette 1-10ul",
+        "section": "dna_database",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 8,
+        "instrument_name": "Pipette 2-20ul",
+        "section": "dna_casework",
+        "quantity": 5,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 9,
+        "instrument_name": "Pipette 2-20ul",
+        "section": "dna_database",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 10,
+        "instrument_name": "Pipette 2-125ul",
+        "section": "dna_casework",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 12,
+        "instrument_name": "Pipette 5-50ul",
+        "section": "dna_casework",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 13,
+        "instrument_name": "Pipette 10-100ul",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 15,
+        "instrument_name": "Pipette 10-100ul",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 16,
+        "instrument_name": "Pipette 10-100ul",
+        "section": "dna_casework",
+        "quantity": 4,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 18,
+        "instrument_name": "Pipette 10-100ul",
+        "section": "dna_database",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 19,
+        "instrument_name": "Pipette 30-300ul",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 21,
+        "instrument_name": "Pipette 30-300ul",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 22,
+        "instrument_name": "Pipette 30-300ul",
+        "section": "dna_casework",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 24,
+        "instrument_name": "Pipette 30-300ul",
+        "section": "dna_database",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 25,
+        "instrument_name": "Pipette 50-300ul",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 27,
+        "instrument_name": "Pipette 50-300ul",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 28,
+        "instrument_name": "Pipette 50-300ul",
+        "section": "dna_casework",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 30,
+        "instrument_name": "Pipette 50-300ul",
+        "section": "dna_database",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 31,
+        "instrument_name": "Pipette 20-100ul",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 33,
+        "instrument_name": "Pipette 20-100ul",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 34,
+        "instrument_name": "Pipette 20-100ul",
+        "section": "dna_casework",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 36,
+        "instrument_name": "Pipette 20-100ul",
+        "section": "dna_database",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 37,
+        "instrument_name": "Pipette 20-200ul",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 39,
+        "instrument_name": "Pipette 20-200ul",
+        "section": "toxicology",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 40,
+        "instrument_name": "Pipette 20-200ul",
+        "section": "dna_casework",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 42,
+        "instrument_name": "Pipette 20-200ul",
+        "section": "dna_database",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 43,
+        "instrument_name": "Pipette 20-300ul",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 45,
+        "instrument_name": "Pipette 20-300ul",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 46,
+        "instrument_name": "Pipette 20-300ul",
+        "section": "dna_casework",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 48,
+        "instrument_name": "Pipette 20-300ul",
+        "section": "dna_database",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 49,
+        "instrument_name": "Pipette 50-200ul",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 51,
+        "instrument_name": "Pipette 50-200ul",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 52,
+        "instrument_name": "Pipette 50-200ul",
+        "section": "dna_casework",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 54,
+        "instrument_name": "Pipette 50-200ul",
+        "section": "dna_database",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 55,
+        "instrument_name": "Pipette 100-1000ul",
+        "section": "chemistry",
+        "quantity": 5,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 57,
+        "instrument_name": "Pipette 100-1000ul",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 58,
+        "instrument_name": "Pipette 100-1000ul",
+        "section": "dna_casework",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 60,
+        "instrument_name": "Pipette 100-1000ul",
+        "section": "dna_database",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 61,
+        "instrument_name": "Pipette 200-1000ul",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 63,
+        "instrument_name": "Pipette 200-1000ul",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 64,
+        "instrument_name": "Pipette 200-1000ul",
+        "section": "dna_casework",
+        "quantity": 5,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 66,
+        "instrument_name": "Pipette 200-1000ul",
+        "section": "dna_database",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 67,
+        "instrument_name": "Refrigerator",
+        "section": "chemistry",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 69,
+        "instrument_name": "Refrigerator",
+        "section": "toxicology",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 70,
+        "instrument_name": "Refrigerator",
+        "section": "dna_casework",
+        "quantity": 5,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 72,
+        "instrument_name": "Refrigerator",
+        "section": "dna_database",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 73,
+        "instrument_name": "freezer",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 75,
+        "instrument_name": "freezer",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 76,
+        "instrument_name": "freezer",
+        "section": "dna_casework",
+        "quantity": 10,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 78,
+        "instrument_name": "freezer",
+        "section": "dna_database",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 79,
+        "instrument_name": "Oven ",
+        "section": "chemistry",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 81,
+        "instrument_name": "Oven ",
+        "section": "toxicology",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 82,
+        "instrument_name": "Oven ",
+        "section": "dna_casework",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 84,
+        "instrument_name": "Heater",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 85,
+        "instrument_name": "Heater",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 87,
+        "instrument_name": "Heater",
+        "section": "dna_casework",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 88,
+        "instrument_name": "Heater",
+        "section": "dna_database",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 90,
+        "instrument_name": "Vortex mixer",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 91,
+        "instrument_name": "Vortex mixer",
+        "section": "toxicology",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 93,
+        "instrument_name": "Vortex mixer",
+        "section": "dna_casework",
+        "quantity": 3,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 94,
+        "instrument_name": "Sonicator",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 96,
+        "instrument_name": "Sonicator",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 97,
+        "instrument_name": "Distilled Water purifier",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 99,
+        "instrument_name": "Distilled Water purifier",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 100,
+        "instrument_name": "Shaker",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 102,
+        "instrument_name": "Shaker",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 103,
+        "instrument_name": "Balance",
+        "section": "chemistry",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 105,
+        "instrument_name": "Balance",
+        "section": "toxicology",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 107,
+        "instrument_name": "Balance",
+        "section": "dna_casework",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 108,
+        "instrument_name": "Centrifuge",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 109,
+        "instrument_name": "Centrifuge",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 111,
+        "instrument_name": "Centrifuge",
+        "section": "dna_casework",
+        "quantity": 4,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 112,
+        "instrument_name": "Centrifuge",
+        "section": "dna_database",
+        "quantity": 4,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 114,
+        "instrument_name": "microscope",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 115,
+        "instrument_name": "microscope",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 117,
+        "instrument_name": "PH Meter",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 118,
+        "instrument_name": "PH Meter",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 120,
+        "instrument_name": "PH Meter",
+        "section": "dna_casework",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 121,
+        "instrument_name": "Eppendorf Thermo Shaker",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 123,
+        "instrument_name": "Eppendorf Thermo Shaker",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 124,
+        "instrument_name": "Eppendorf Thermo Shaker",
+        "section": "dna_casework",
+        "quantity": 5,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 126,
+        "instrument_name": "UV Lamp",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 127,
+        "instrument_name": "UV Lamp",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 129,
+        "instrument_name": "UV Lamp",
+        "section": "dna_casework",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 130,
+        "instrument_name": "Spex sample Prep (freezer Mill)",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 132,
+        "instrument_name": "Spex sample Prep (freezer Mill)",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 133,
+        "instrument_name": "Spex sample Prep (freezer Mill)",
+        "section": "dna_casework",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 135,
+        "instrument_name": "Nitrogen Evaporator",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 136,
+        "instrument_name": "Nitrogen Evaporator",
+        "section": "toxicology",
+        "quantity": 2,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 138,
+        "instrument_name": "Sample Extraction Instrument",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 139,
+        "instrument_name": "Consdenser",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 141,
+        "instrument_name": "Water Steam Sterilizer",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 142,
+        "instrument_name": "Water Steam Sterilizer",
+        "section": "toxicology",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 144,
+        "instrument_name": "Water Steam Sterilizer",
+        "section": "dna_casework",
+        "quantity": 1,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 145,
+        "instrument_name": "Data logger Temprature monitors",
+        "section": "chemistry",
+        "quantity": 8,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 147,
+        "instrument_name": "Data logger Temprature monitors",
+        "section": "toxicology",
+        "quantity": 5,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 148,
+        "instrument_name": "Data logger Temprature monitors",
+        "section": "dna_casework",
+        "quantity": 5,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 150,
+        "instrument_name": "Data logger Temprature monitors",
+        "section": "dna_database",
+        "quantity": 5,
+        "created_at": "2026-05-11 12:00:15",
+        "updated_at": "2026-05-11 12:00:15"
+    },
+    {
+        "id": 151,
+        "instrument_name": "mohamed test",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-06-02 19:32:13",
+        "updated_at": "2026-06-02 19:32:13"
+    },
+    {
+        "id": 152,
+        "instrument_name": "mohamed mohamed",
+        "section": "chemistry",
+        "quantity": 1,
+        "created_at": "2026-06-02 19:37:20",
+        "updated_at": "2026-06-02 19:37:20"
+    },
+    {
+        "id": 153,
+        "instrument_name": "Mohamed device",
+        "section": "chemistry",
+        "quantity": 3,
+        "created_at": "2026-06-06 17:57:22",
+        "updated_at": "2026-06-06 17:57:22"
+    }
+]

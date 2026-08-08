@@ -3,6 +3,7 @@
 namespace App\Nova\Metrics;
 
 use App\Models\Workorder;
+use App\Support\DashboardFilters;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Metrics\Value;
 use Laravel\Nova\Metrics\ValueResult;
@@ -10,19 +11,24 @@ use Laravel\Nova\Metrics\ValueResult;
 class EquipmentBreakdownFrequency extends Value
 {
     public $refreshWhenActionRuns = true;
+
     public function calculate(NovaRequest $request): ValueResult
     {
-        $count = Workorder::where('type', 'Corrective')
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
-            ->count();
+        $filters = new DashboardFilters($request);
+        $q = Workorder::where('type', 'Corrective');
 
-        return $this->result($count)->format('0,0');
+        if ($filters->hasDateRange()) {
+            $filters->applyWorkorder($q, 'created_at');
+        } else {
+            $q->whereMonth('created_at', now()->month)->whereYear('created_at', now()->year);
+            $filters->applyWorkorder($q, 'created_at');
+        }
+
+        return $this->result($q->count())->format('0,0');
     }
 
     public function cacheFor()
     {
-        // return now()->addMinutes(5);
     }
 
     public function uriKey()

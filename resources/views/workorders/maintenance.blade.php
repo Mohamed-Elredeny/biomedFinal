@@ -196,7 +196,7 @@
                             <p dir="rtl" style="margin-top: 0pt; margin-bottom: 0pt; font-size: 12pt">
                                 <strong><span
                                         style="font-family: 'Royal Arabic'">الرقــم</span></strong><strong>:</strong><strong><span
-                                        style="width: 61.17pt; display: inline-block">{{ $workorder->no ?? $workorder->id }}</span></strong>
+                                        style="width: 61.17pt; display: inline-block">{{ $workorder->id }}</span></strong>
                             </p>
                             <p dir="rtl" style="
                                     margin-top: 0pt;
@@ -248,12 +248,19 @@
                                 padding-left: 5.03pt;
                                 vertical-align: bottom;
                                 ">
+                            @php
+                                // الجهة — formal forensic-entity name. Rules live in
+                                // Site::forensicEntityName(): regions → "إدارة ... منطقة",
+                                // governorates (Jeddah/Taif) → "شعبة ... محافظة",
+                                // central lab → "الإدارة العامة للأدلة الجنائية".
+                                $jihaText = $workorder->equipment?->site?->forensicEntityName()
+                                    ?? 'الإدارة العامة للأدلة الجنائية';
+                            @endphp
                             <p dir="rtl" style="margin-top: 0pt; margin-bottom: 0pt; font-size: 12pt">
                                 <strong><span
                                         style="font-family: 'Royal Arabic'">الجهـة</span></strong><strong>:</strong><strong><span
                                         style="width: 13.91pt; display: inline-block">&nbsp;</span></strong>
-                                <strong>الإدارة العامة للادلة
-                                    الجنائية&nbsp;</strong>
+                                <strong>{{ $jihaText }}&nbsp;</strong>
                             </p>
                         </td>
                     </tr>
@@ -473,7 +480,37 @@
                                                         text-align: center;
                                                         font-size: 12pt;
                                                         ">
-                                                    <strong>{{ $workorder->equipment?->department?->name_en ?? '-' }}</strong>
+                                                    @php
+                                                        $clean = function ($val) {
+                                                            $v = trim((string) $val);
+                                                            if ($v === '') {
+                                                                return null;
+                                                            }
+                                                            return in_array(strtoupper($v), ['NA', 'N/A', 'NULL', 'NONE', '-', '--']) ? null : $v;
+                                                        };
+                                                        $rawOnly = function ($val) {
+                                                            $v = trim((string) $val);
+                                                            return $v === '' ? null : $v;
+                                                        };
+                                                        $equip = $workorder->equipment;
+                                                        // Prefer cleaned (non-"NA") values; fall back to raw (even "NA") so the cell isn't empty.
+                                                        $sub = $clean($workorder->subdepartment?->name_ar) ?? $clean($workorder->subdepartment?->name_en)
+                                                            ?? $clean($equip?->subdepartment?->name_ar) ?? $clean($equip?->subdepartment?->name_en)
+                                                            ?? $rawOnly($workorder->subdepartment?->name_ar) ?? $rawOnly($workorder->subdepartment?->name_en)
+                                                            ?? $rawOnly($equip?->subdepartment?->name_ar) ?? $rawOnly($equip?->subdepartment?->name_en);
+                                                        $dep = $clean($workorder->department?->name_ar) ?? $clean($workorder->department?->name_en)
+                                                            ?? $clean($equip?->department?->name_ar) ?? $clean($equip?->department?->name_en)
+                                                            ?? $clean($equip?->subdepartment?->department?->name_ar) ?? $clean($equip?->subdepartment?->department?->name_en)
+                                                            ?? $rawOnly($workorder->department?->name_ar) ?? $rawOnly($workorder->department?->name_en)
+                                                            ?? $rawOnly($equip?->department?->name_ar) ?? $rawOnly($equip?->department?->name_en);
+                                                        // Last resort: show the site (branch) so the cell isn't empty
+                                                        $siteName = $clean($equip?->site?->name_ar) ?? $clean($equip?->site?->name_en);
+                                                        if (!$sub && !$dep && $siteName) {
+                                                            $sub = $siteName;
+                                                        }
+                                                        $depDisplay = trim(($sub ?: '-') . ' / ' . ($dep ?: '-'));
+                                                    @endphp
+                                                    <strong>{{ $depDisplay }}</strong>
                                                 </p>
                                             </td>
                                         </tr>
@@ -1400,7 +1437,7 @@
                                                     <strong><span style="font-family: MunaBlack">
                                                         </span></strong><strong><span style="font-family: MunaBlack">
                                                         </span></strong><strong></strong><strong>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</strong><strong><span
-                                                            style="font-family: MunaBlack">{{ $project->director_rank }}
+                                                            style="font-family: MunaBlack">{{ $project->wo_director_rank ?: $project->director_rank }}
                                                         </span></strong><strong>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</strong>
                                                 </p>
                                                 <p dir="rtl" style="
@@ -1415,7 +1452,7 @@
                                                         </span></strong><strong><span
                                                             style="font-family: MunaBlack">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
                                                         </span></strong><strong><span
-                                                            style="font-family: MunaBlack">{{ $project->director_name }}
+                                                            style="font-family: MunaBlack">{{ $project->wo_director_name ?: $project->director_name }}
                                                         </span></strong><strong><span
                                                             style="font-family: MunaBlack">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
                                                         </span></strong>

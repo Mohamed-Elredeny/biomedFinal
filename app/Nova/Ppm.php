@@ -1,10 +1,9 @@
 <?php
 namespace App\Nova;
 
+use App\Nova\Actions\AddToPpmCycle;
 use App\Nova\Actions\DownloadPdf;
 use App\Nova\Actions\PpmExport;
-use App\Nova\Actions\TransferPpmToWorkorder;
-use App\Nova\Actions\UpdatePPM;
 use Illuminate\Http\Request;
 use Laravel\Nova\Fields\Badge;
 use Laravel\Nova\Fields\BelongsTo;
@@ -175,44 +174,71 @@ class Ppm extends Resource
             BelongsTo::make(__('Equipname'), 'equipname', Equipname::class)->sortable()->filterable()->readonly()->showOnPreview(),
 
             Text::make(__('Yearly PPM Status'), function () {
-                $currentYear = (int) now()->format('Y');
-                $currentMonth = (int) now()->format('m');
-                $parts = [];
+                $now          = now();
+                $currentYear  = (int) $now->format('Y');
+                $currentMonth = (int) $now->format('m');
+                $today        = $now->day;
+
+                // Pre-load all PpmCycleItems for this equipment in the current year
+                // (single query) to avoid N+12 lookups in the index.
+                $items = \App\Models\PpmCycleItem::query()
+                    ->where('equipment_id', $this->id)
+                    ->whereHas('cycle', fn($q) => $q->where('year', $currentYear))
+                    ->with('cycle:id,year,month')
+                    ->get()
+                    ->keyBy(fn($i) => (int) $i->cycle->month);
+
+                $cells = [];
 
                 foreach (self::MONTH_COLUMNS as $num => $col) {
-                    if (!$this->{$col}) {
-                        continue;
-                    }
+                    $label     = self::MONTH_LABELS[$num];
+                    $scheduled = (bool) $this->{$col};
+                    $item      = $items->get($num);
 
-                    $label = self::MONTH_LABELS[$num];
-                    $hasWo = $this->workorders()
-                        ->where('type', 'PPM')
-                        ->where('ppm_year', $currentYear)
-                        ->where('ppm_month', $num)
-                        ->whereIn('wo_status', ['Complete', 'Closed'])
-                        ->exists();
-
-                    if ($hasWo) {
-                        $parts[] = '<span style="color:#22c55e;" title="Completed">&#10004;' . $label . '</span>';
-                    } elseif ($num < $currentMonth) {
-                        $parts[] = '<span style="color:#ef4444;" title="Overdue">&#10008;' . $label . '</span>';
-                    } elseif ($num === $currentMonth) {
-                        $hasOpen = $this->workorders()
-                            ->where('type', 'PPM')
-                            ->where('ppm_year', $currentYear)
-                            ->where('ppm_month', $num)
-                            ->exists();
-                        if ($hasOpen) {
-                            $parts[] = '<span style="color:#f97316;" title="In Progress">&#9679;' . $label . '</span>';
-                        } else {
-                            $parts[] = '<span style="color:#ef4444;" title="Due Now">&#9888;' . $label . '</span>';
+                    [$bg, $icon, $title] = (function () use ($scheduled, $item, $num, $currentMonth, $today) {
+                        // Nothing scheduled and nothing in the cycle yet ⇒ truly N/A.
+                        if (!$scheduled && !$item) {
+                            return ['#e5e7eb', '—', 'Not scheduled'];
                         }
-                    } else {
-                        $parts[] = '<span style="color:#9ca3af;" title="Scheduled">&#9723;' . $label . '</span>';
-                    }
+
+                        // The cycle item drives the color whenever it exists,
+                        // even if the original scheduled flag wasn't set
+                        // (admin can add a device on-demand via "Add to Current Month PPM").
+                        if ($item && $item->status === 'confirmed') {
+                            return ['#10b981', '✓', 'Confirmed'];
+                        }
+                        if ($item && $item->status === 'issue') {
+                            return ['#dc2626', '!', 'Issue reported'];
+                        }
+
+                        // No item yet (scheduled-only) OR pending item.
+                        if ($num < $currentMonth) {
+                            return ['#ef4444', '✗', 'Overdue (past month)'];
+                        }
+
+                        if ($num === $currentMonth) {
+                            if ($today >= 28) {
+                                return ['#ef4444', '!', 'Overdue (' . $today . 'th of month, still pending)'];
+                            }
+                            return ['#f59e0b', '●', 'In progress this month'];
+                        }
+
+                        return ['#3b82f6', '·', 'Scheduled (upcoming)'];
+                    })();
+
+                    $cells[] = '<span title="' . $label . ' — ' . $title . '" '
+                        . 'style="display:inline-flex;align-items:center;justify-content:center;'
+                        . 'width:34px;height:24px;margin:1px;border-radius:5px;'
+                        . 'background:' . $bg . ';color:#fff;font-size:10px;font-weight:700;'
+                        . 'letter-spacing:0.3px">'
+                        . '<span style="margin-right:2px">' . $icon . '</span>'
+                        . substr($label, 0, 3)
+                        . '</span>';
                 }
 
-                return implode(' ', $parts);
+                return '<div style="display:flex;flex-wrap:wrap;gap:0;max-width:480px">'
+                    . implode('', $cells)
+                    . '</div>';
             })->asHtml()->onlyOnIndex(),
 
             BelongsTo::make(__('Manufacturer'), 'manufacturer', Manufacturer::class)->sortable()->filterable()->readonly()->showOnPreview(),
@@ -300,20 +326,13 @@ class Ppm extends Resource
     public function actions(NovaRequest $request)
     {
         return [
-
             new PpmExport,
-            ( new DownloadPdf)->canRun(function (NovaRequest $request) {
+
+            (new DownloadPdf)->canRun(function (NovaRequest $request) {
                 return true;
             }),
 
-            (new UpdatePPM)->canSee(function (NovaRequest $request) {
-                return $request->user()->hasRole('admin') || $request->user()->hasRole('superadmin') || $request->user()->hasRole('engineer_manager');
-            }),
-
-            (new TransferPpmToWorkorder)->canSee(function (NovaRequest $request) {
-                return $request->user()->hasRole('admin') || $request->user()->hasRole('superadmin') || $request->user()->hasRole('engineer_manager');
-            }),
-
+            (new AddToPpmCycle),
         ];
     }
 }

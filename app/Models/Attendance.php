@@ -18,9 +18,20 @@ class Attendance extends Model
     ];
 
     /**
-     * V1-002: Late threshold — check-in after this time marks as "Late"
+     * Attendance rules (Asia/Riyadh).
+     *
+     * - check_in <= ON_TIME_CUTOFF (07:30) → Present
+     * - ON_TIME_CUTOFF < check_in <= LATE_CUTOFF (07:45) → Late
+     * - check_in > LATE_CUTOFF or missing → Absent
+     * - Standard check-out: STANDARD_CHECK_OUT (14:30)
      */
-    const LATE_THRESHOLD = '08:10';
+    const TIMEZONE = 'Asia/Riyadh';
+    const ON_TIME_CUTOFF = '07:30';
+    const LATE_CUTOFF = '07:45';
+    const STANDARD_CHECK_OUT = '14:30';
+
+    /** @deprecated kept for backward compatibility — use ON_TIME_CUTOFF / LATE_CUTOFF */
+    const LATE_THRESHOLD = self::ON_TIME_CUTOFF;
 
     public function user()
     {
@@ -68,33 +79,37 @@ class Attendance extends Model
             }
 
             // Auto-set status based on check_in time if not already set
-            if (empty($attendance->status) && !empty($attendance->check_in)) {
-                $checkInTime = is_string($attendance->check_in)
-                    ? $attendance->check_in
-                    : $attendance->check_in->format('H:i');
-                $attendance->status = ($checkInTime > self::LATE_THRESHOLD) ? 'Late' : 'Present';
-            }
-
-            // If no check_in and no check_out, mark as Absent
-            if (empty($attendance->check_in) && empty($attendance->check_out)) {
-                $attendance->status = $attendance->status ?: 'Absent';
-            }
-        });
-
-        // V2: Auto-update status when check_in changes
-        static::updating(function ($attendance) {
-            // If check_in was just set and status is still Absent or empty
-            if ($attendance->isDirty('check_in') && !empty($attendance->check_in)) {
-                $checkInTime = is_string($attendance->check_in)
-                    ? $attendance->check_in
-                    : $attendance->check_in->format('H:i');
-
-                // Only auto-set if status wasn't manually changed in this update
-                if (!$attendance->isDirty('status')) {
-                    $attendance->status = ($checkInTime > self::LATE_THRESHOLD) ? 'Late' : 'Present';
+            if (empty($attendance->status)) {
+                if (!empty($attendance->check_in)) {
+                    $attendance->status = self::statusForCheckIn($attendance->check_in);
+                } elseif (empty($attendance->check_out)) {
+                    $attendance->status = 'Absent';
                 }
             }
         });
+
+        // Auto-update status when check_in changes (unless caller set status explicitly)
+        static::updating(function ($attendance) {
+            if ($attendance->isDirty('check_in')
+                && !empty($attendance->check_in)
+                && !$attendance->isDirty('status')) {
+                $attendance->status = self::statusForCheckIn($attendance->check_in);
+            }
+        });
+    }
+
+    /**
+     * Resolve a status from a check-in time, evaluated in Asia/Riyadh.
+     */
+    public static function statusForCheckIn($checkIn): string
+    {
+        $time = is_string($checkIn)
+            ? \Carbon\Carbon::parse($checkIn, self::TIMEZONE)->format('H:i')
+            : \Carbon\Carbon::parse($checkIn)->setTimezone(self::TIMEZONE)->format('H:i');
+
+        if ($time <= self::ON_TIME_CUTOFF) return 'Present';
+        if ($time <= self::LATE_CUTOFF)   return 'Late';
+        return 'Absent';
     }
 
 

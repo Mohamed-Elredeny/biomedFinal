@@ -1,0 +1,1604 @@
+[
+    {
+        "id": 1,
+        "name": "viewAnyAllworkorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 2,
+        "name": "viewAllworkorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 3,
+        "name": "updateAllworkorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 4,
+        "name": "createAllworkorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 5,
+        "name": "deleteAllworkorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 6,
+        "name": "viewAnyBuilding",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 7,
+        "name": "viewBuilding",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 8,
+        "name": "updateBuilding",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 9,
+        "name": "createBuilding",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 10,
+        "name": "deleteBuilding",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 11,
+        "name": "viewAnyCanceledpurchaseorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 12,
+        "name": "viewCanceledpurchaseorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 13,
+        "name": "updateCanceledpurchaseorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 14,
+        "name": "createCanceledpurchaseorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 15,
+        "name": "deleteCanceledpurchaseorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 16,
+        "name": "viewAnyCategory",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 17,
+        "name": "viewCategory",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 18,
+        "name": "updateCategory",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 19,
+        "name": "createCategory",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 20,
+        "name": "deleteCategory",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 21,
+        "name": "viewAnyCertificate",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 22,
+        "name": "viewCertificate",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 23,
+        "name": "updateCertificate",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 24,
+        "name": "createCertificate",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 25,
+        "name": "deleteCertificate",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 26,
+        "name": "viewAnyCheckequip",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 27,
+        "name": "viewCheckequip",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 28,
+        "name": "updateCheckequip",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 29,
+        "name": "createCheckequip",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 30,
+        "name": "deleteCheckequip",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 31,
+        "name": "viewAnyChecklist",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 32,
+        "name": "viewChecklist",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 33,
+        "name": "updateChecklist",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 34,
+        "name": "createChecklist",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 35,
+        "name": "deleteChecklist",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 36,
+        "name": "viewAnyCompany",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 37,
+        "name": "viewCompany",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 38,
+        "name": "updateCompany",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 39,
+        "name": "createCompany",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 40,
+        "name": "deleteCompany",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 41,
+        "name": "viewAnyDepartment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 42,
+        "name": "viewDepartment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 43,
+        "name": "updateDepartment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 44,
+        "name": "createDepartment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 45,
+        "name": "deleteDepartment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 46,
+        "name": "viewAnyEnggroup",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 47,
+        "name": "viewEnggroup",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 48,
+        "name": "updateEnggroup",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 49,
+        "name": "createEnggroup",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 50,
+        "name": "deleteEnggroup",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 51,
+        "name": "viewAnyEngineer",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 52,
+        "name": "viewEngineer",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 53,
+        "name": "updateEngineer",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 54,
+        "name": "createEngineer",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 55,
+        "name": "deleteEngineer",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 56,
+        "name": "viewAnyEquip",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 57,
+        "name": "viewEquip",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 58,
+        "name": "updateEquip",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 59,
+        "name": "createEquip",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 60,
+        "name": "deleteEquip",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 61,
+        "name": "viewAnyEquipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 62,
+        "name": "viewEquipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 63,
+        "name": "updateEquipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 64,
+        "name": "createEquipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 65,
+        "name": "deleteEquipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 66,
+        "name": "viewAnyEquipname",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 67,
+        "name": "viewEquipname",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 68,
+        "name": "updateEquipname",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 69,
+        "name": "createEquipname",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 70,
+        "name": "deleteEquipname",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 71,
+        "name": "viewAnyFailurecode",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 72,
+        "name": "viewFailurecode",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 73,
+        "name": "updateFailurecode",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 74,
+        "name": "createFailurecode",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 75,
+        "name": "deleteFailurecode",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 76,
+        "name": "viewAnyFloor",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 77,
+        "name": "viewFloor",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 78,
+        "name": "updateFloor",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 79,
+        "name": "createFloor",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 80,
+        "name": "deleteFloor",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 81,
+        "name": "viewAnyFunctiongroup",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 82,
+        "name": "viewFunctiongroup",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 83,
+        "name": "updateFunctiongroup",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 84,
+        "name": "createFunctiongroup",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 85,
+        "name": "deleteFunctiongroup",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 86,
+        "name": "viewAnyManufacturer",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 87,
+        "name": "viewManufacturer",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 88,
+        "name": "updateManufacturer",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 89,
+        "name": "createManufacturer",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 90,
+        "name": "deleteManufacturer",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 91,
+        "name": "viewAnyPartrequest",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 92,
+        "name": "viewPartrequest",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 93,
+        "name": "updatePartrequest",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 94,
+        "name": "createPartrequest",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 95,
+        "name": "deletePartrequest",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 96,
+        "name": "viewAnyPpm",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 97,
+        "name": "viewPpm",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 98,
+        "name": "updatePpm",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 99,
+        "name": "createPpm",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 100,
+        "name": "deletePpm",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 101,
+        "name": "viewAnyProject",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 102,
+        "name": "viewProject",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 103,
+        "name": "updateProject",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 104,
+        "name": "createProject",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 105,
+        "name": "deleteProject",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 106,
+        "name": "viewAnyPurchaseorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 107,
+        "name": "viewPurchaseorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 108,
+        "name": "updatePurchaseorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 109,
+        "name": "createPurchaseorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 110,
+        "name": "deletePurchaseorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 111,
+        "name": "viewAnyRetireequipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 112,
+        "name": "viewRetireequipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 113,
+        "name": "updateRetireequipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 114,
+        "name": "createRetireequipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 115,
+        "name": "deleteRetireequipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 116,
+        "name": "viewAnyReturnpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 117,
+        "name": "viewReturnpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 118,
+        "name": "updateReturnpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 119,
+        "name": "createReturnpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 120,
+        "name": "deleteReturnpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 121,
+        "name": "viewAnySector",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 122,
+        "name": "viewSector",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 123,
+        "name": "updateSector",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 124,
+        "name": "createSector",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 125,
+        "name": "deleteSector",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 126,
+        "name": "viewAnySetting",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 127,
+        "name": "viewSetting",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 128,
+        "name": "updateSetting",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 129,
+        "name": "createSetting",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 130,
+        "name": "deleteSetting",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 131,
+        "name": "viewAnySite",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 132,
+        "name": "viewSite",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 133,
+        "name": "updateSite",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 134,
+        "name": "createSite",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 135,
+        "name": "deleteSite",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 136,
+        "name": "viewAnySparepart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 137,
+        "name": "viewSparepart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 138,
+        "name": "updateSparepart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 139,
+        "name": "createSparepart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 140,
+        "name": "deleteSparepart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 141,
+        "name": "viewAnyStep",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 142,
+        "name": "viewStep",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 143,
+        "name": "updateStep",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 144,
+        "name": "createStep",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 145,
+        "name": "deleteStep",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 146,
+        "name": "viewAnyStore",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 147,
+        "name": "viewStore",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 148,
+        "name": "updateStore",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 149,
+        "name": "createStore",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 150,
+        "name": "deleteStore",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 151,
+        "name": "viewAnySubcontract",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 152,
+        "name": "viewSubcontract",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 153,
+        "name": "updateSubcontract",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 154,
+        "name": "createSubcontract",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 155,
+        "name": "deleteSubcontract",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 156,
+        "name": "viewAnySubdepartment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 157,
+        "name": "viewSubdepartment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 158,
+        "name": "updateSubdepartment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 159,
+        "name": "createSubdepartment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 160,
+        "name": "deleteSubdepartment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 161,
+        "name": "viewAnyTakepart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 162,
+        "name": "viewTakepart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 163,
+        "name": "updateTakepart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 164,
+        "name": "createTakepart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 165,
+        "name": "deleteTakepart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 166,
+        "name": "viewAnyTechdep",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 167,
+        "name": "viewTechdep",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 168,
+        "name": "updateTechdep",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 169,
+        "name": "createTechdep",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 170,
+        "name": "deleteTechdep",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 171,
+        "name": "viewAnyTransferedequipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 172,
+        "name": "viewTransferedequipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 173,
+        "name": "updateTransferedequipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 174,
+        "name": "createTransferedequipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 175,
+        "name": "deleteTransferedequipment",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 176,
+        "name": "viewAnyUsedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 177,
+        "name": "viewUsedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 178,
+        "name": "updateUsedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 179,
+        "name": "createUsedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 180,
+        "name": "deleteUsedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 181,
+        "name": "viewAnyUser",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 182,
+        "name": "viewUser",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 183,
+        "name": "updateUser",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 184,
+        "name": "createUser",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 185,
+        "name": "deleteUser",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 186,
+        "name": "viewAnyWorkorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 187,
+        "name": "viewWorkorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 188,
+        "name": "updateWorkorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 189,
+        "name": "createWorkorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 190,
+        "name": "deleteWorkorder",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 191,
+        "name": "viewAnyRole",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 192,
+        "name": "viewRole",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 193,
+        "name": "updateRole",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 194,
+        "name": "createRole",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 195,
+        "name": "deleteRole",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 196,
+        "name": "viewAnyPermission",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 197,
+        "name": "viewPermission",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 198,
+        "name": "updatePermission",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 199,
+        "name": "createPermission",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 200,
+        "name": "deletePermission",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 201,
+        "name": "viewAnyStaff",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 202,
+        "name": "viewStaff",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 203,
+        "name": "updateStaff",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 204,
+        "name": "createStaff",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 205,
+        "name": "deleteStaff",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 206,
+        "name": "viewAnyEquipsubcontract",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 207,
+        "name": "viewEquipsubcontract",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 208,
+        "name": "updateEquipsubcontract",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 209,
+        "name": "createEquipsubcontract",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 210,
+        "name": "deleteEquipsubcontract",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 211,
+        "name": "viewAnyEquipwarranty",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 212,
+        "name": "viewEquipwarranty",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 213,
+        "name": "updateEquipwarranty",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 214,
+        "name": "createEquipwarranty",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 215,
+        "name": "deleteEquipwarranty",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 216,
+        "name": "viewAnyManual",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 217,
+        "name": "viewManual",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 218,
+        "name": "updateManual",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 219,
+        "name": "createManual",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 220,
+        "name": "deleteManual",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 221,
+        "name": "viewAnyEquiprequest",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 222,
+        "name": "viewEquiprequest",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 223,
+        "name": "updateEquiprequest",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 224,
+        "name": "createEquiprequest",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 225,
+        "name": "deleteEquiprequest",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 226,
+        "name": "viewAnyNeedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 227,
+        "name": "viewNeedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 228,
+        "name": "updateNeedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 229,
+        "name": "createNeedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 230,
+        "name": "deleteNeedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 231,
+        "name": "viewAnyUsedsupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 232,
+        "name": "viewUsedsupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 233,
+        "name": "updateUsedsupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 234,
+        "name": "createUsedsupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 235,
+        "name": "deleteUsedsupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 236,
+        "name": "viewAnySupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 237,
+        "name": "viewSupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 238,
+        "name": "updateSupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 239,
+        "name": "createSupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 240,
+        "name": "deleteSupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 241,
+        "name": "viewAnyTakesupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 242,
+        "name": "viewTakesupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 243,
+        "name": "updateTakesupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 244,
+        "name": "createTakesupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 245,
+        "name": "deleteTakesupply",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 246,
+        "name": "viewAnyReturnedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 247,
+        "name": "viewReturnedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 248,
+        "name": "updateReturnedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 249,
+        "name": "createReturnedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 250,
+        "name": "deleteReturnedpart",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 251,
+        "name": "viewAnyAttendance",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 252,
+        "name": "viewAttendance",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 253,
+        "name": "updateAttendance",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 254,
+        "name": "createAttendance",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 255,
+        "name": "deleteAttendance",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 256,
+        "name": "viewAnyMonthppm",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 257,
+        "name": "viewMonthppm",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 258,
+        "name": "updateMonthppm",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 259,
+        "name": "createMonthppm",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 260,
+        "name": "deleteMonthppm",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 261,
+        "name": "viewAnyMonthlyreport",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 262,
+        "name": "viewMonthlyreport",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 263,
+        "name": "updateMonthlyreport",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 264,
+        "name": "createMonthlyreport",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 265,
+        "name": "deleteMonthlyreport",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 266,
+        "name": "submitPartsQuotation",
+        "created_at": "2026-02-24 21:34:20",
+        "updated_at": "2026-02-24 21:34:20"
+    },
+    {
+        "id": 267,
+        "name": "manageExternalParts",
+        "created_at": "2026-02-24 21:34:20",
+        "updated_at": "2026-02-24 21:34:20"
+    }
+]

@@ -20,9 +20,11 @@ class ConfirmWorkorder extends Action
 
     public function handle(ActionFields $fields, Collection $models)
     {
+        $user = auth()->user();
         foreach ($models as $workorder) {
             $workorder->update([
                 'confirmed_by_engineer_at' => now(),
+                'confirmed_by_engineer_id' => $user->id,
                 'wo_status' => 'In Process',
             ]);
         }
@@ -32,12 +34,22 @@ class ConfirmWorkorder extends Action
 
     public function authorizedToSee(\Illuminate\Http\Request $request)
     {
-        return $request->user()->hasRole('engineer');
+        $user = $request->user();
+        return $user->hasRole('engineer')
+            || $user->hasRole('admin')
+            || $user->hasRole('superadmin');
     }
 
     public function authorizedToRun(\Illuminate\Http\Request $request, $model)
     {
-        if (!$request->user()->hasRole('engineer')) {
+        $user = $request->user();
+
+        $isEngineer = $user->hasRole('engineer');
+        // Admin override on non-Corrective types so the request never gets stuck.
+        $isAdminOverride = ($user->hasRole('admin') || $user->hasRole('superadmin'))
+            && in_array($model->type, ['Supply', 'Services', 'PPM']);
+
+        if (!$isEngineer && !$isAdminOverride) {
             return false;
         }
 

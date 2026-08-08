@@ -5,7 +5,7 @@ namespace App\Nova\Actions;
 use App\Models\EngineerPerformance;
 use App\Models\Workorder;
 use App\Models\Attendance;
-use App\Models\EngineerVacationRequest;
+use App\Models\LeaveRequest;
 use Illuminate\Bus\Queueable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Collection;
@@ -127,22 +127,27 @@ class CalculateEngineerPerformance extends Action
 
     protected function getApprovedVacationDays($engineer, $startDate, $endDate): int
     {
-        $vacations = EngineerVacationRequest::where('engineer_id', $engineer->id)
-            ->where('status', 'approved')
+        if (!$engineer->user_id) {
+            return 0;
+        }
+
+        $vacations = LeaveRequest::where('user_id', $engineer->user_id)
+            ->where('type', 'vacation')
+            ->where('status', 'admin_approved')
             ->where(function ($query) use ($startDate, $endDate) {
-                $query->whereBetween('start_date', [$startDate, $endDate])
-                    ->orWhereBetween('end_date', [$startDate, $endDate])
+                $query->whereBetween('date_from', [$startDate, $endDate])
+                    ->orWhereBetween('date_to', [$startDate, $endDate])
                     ->orWhere(function ($query) use ($startDate, $endDate) {
-                        $query->where('start_date', '<=', $startDate)
-                            ->where('end_date', '>=', $endDate);
+                        $query->where('date_from', '<=', $startDate)
+                            ->where('date_to', '>=', $endDate);
                     });
             })
             ->get();
 
         $totalDays = 0;
         foreach ($vacations as $vacation) {
-            $vacStart = $vacation->start_date->max($startDate);
-            $vacEnd = $vacation->end_date->min($endDate);
+            $vacStart = $vacation->date_from->max($startDate);
+            $vacEnd = $vacation->date_to->min($endDate);
             $totalDays += $vacStart->diffInDays($vacEnd) + 1;
         }
 

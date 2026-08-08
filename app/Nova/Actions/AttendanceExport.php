@@ -18,12 +18,11 @@ class AttendanceExport extends DownloadExcel implements WithMapping ,WithHeading
         return[
             $attendance->id,
             $attendance->date ? $attendance->date->format('d-m-Y'):'' ,
-            $attendance->engineer->name_en,
-            $attendance->check_in ? $attendance->check_in->format('H:i') : '' ,
-            $attendance->check_out ?  $attendance->check_out->format('H:i') : '' ,
+            $attendance->engineer?->name_en ?? $attendance->user?->name ?? '-',
+            $attendance->check_in ? \Carbon\Carbon::parse($attendance->check_in)->format('H:i') : '' ,
+            $attendance->check_out ?  \Carbon\Carbon::parse($attendance->check_out)->format('H:i') : '' ,
             $attendance->status ?$attendance->status : '' ,
             $attendance->note ?$attendance->note : '',
-        
         ];
     }
 

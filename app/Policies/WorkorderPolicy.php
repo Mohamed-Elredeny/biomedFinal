@@ -31,9 +31,15 @@ class WorkorderPolicy
     /**
      * Determine whether the user can create models.
      */
+    /**
+     * A work order is always REQUESTED — engineers and engineer managers only
+     * act on one once it exists, so they cannot create. Everyone else still
+     * needs the `createWorkorder` permission on top.
+     */
     public function create(User $user): bool
     {
-        return  $user->hasPermissionTo('createWorkorder') || $user->hasRole('engineer_manager') ;
+        return $user->canCreateWorkorderRequest()
+            && $user->hasPermissionTo('createWorkorder');
     }
 
     /**

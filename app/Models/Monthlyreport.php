@@ -13,24 +13,26 @@ class Monthlyreport extends Model
        
     ];
 
-     public static function boot()
+    public static function boot()
     {
         parent::boot();
-        static::creating(function ($attendance) {
 
-                   
-            if (auth()->user()->engineer){
-                 $attendance->engineer_id = auth()->user()->engineer->id ;
-
-
+        static::saving(function ($report) {
+            // Engineers create reports for themselves — auto-assign their engineer.
+            $user = auth()->user();
+            if (! $report->exists && empty($report->engineer_id) && $user && $user->engineer) {
+                $report->engineer_id = $user->engineer->id;
             }
-           else {
-                    throw new \Exception("No engineer related to this account");
+
+            // Tag the report with the engineer's region so the per-region
+            // "ملخص إنجاز العمل" rollup can aggregate completion rates by site.
+            // Only fills when blank — an admin may set/override the region.
+            if (empty($report->site_id) && $report->engineer_id) {
+                $engineer = Engineer::find($report->engineer_id);
+                if ($engineer && $engineer->site_id) {
+                    $report->site_id = $engineer->site_id;
                 }
-           
-
-            
-
+            }
         });
     }
 

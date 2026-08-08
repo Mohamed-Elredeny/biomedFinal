@@ -1,0 +1,12 @@
+[
+    {
+        "id": 1,
+        "name_ar": "Sector1",
+        "name_en": "Sector1",
+        "phone": null,
+        "fax": null,
+        "email": null,
+        "created_at": null,
+        "updated_at": null
+    }
+]

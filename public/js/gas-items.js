@@ -20,6 +20,15 @@
         { value: 'Other', label: 'أخرى - Other' }
     ];
 
+    // Predefined items for the "Other / أخرى" supply type (a custom name is also allowed).
+    var OTHER_ITEMS = [
+        { value: 'أكياس نفايات - صغير', label: 'أكياس نفايات - صغير / Waste Bags - Small' },
+        { value: 'أكياس نفايات - كبير', label: 'أكياس نفايات - كبير / Waste Bags - Large' },
+        { value: 'ملفات', label: 'ملفات / Files' },
+        { value: 'حاوية حفظ ملفات بلاستيكية حجم ٢٥٠ لتر', label: 'حاوية حفظ ملفات بلاستيكية حجم ٢٥٠ لتر / Plastic File Box 250L' },
+        { value: 'أظرف صغيرة بيضاء لحفظ كروت عينات دم (١٠٠ ظرف)', label: 'أظرف صغيرة بيضاء لحفظ كروت عينات دم (١٠٠ ظرف) / White Envelopes for Blood-Sample Cards' }
+    ];
+
     var PRINTER_CARTRIDGES = {
         'Hp Printer M553': { ink: '(508A SET)', is_set: true },
         'Hp Printer M551': { ink: '(507A SET)', is_set: true },
@@ -212,10 +221,94 @@
         'ICPMS': ['Nebulizers', 'Spray Chambers', 'Torches', 'Calibration standard ISO', 'tuning solution'],
         'QTOF X500R': ['Ammonium acetate, formic acid', 'Syringes', 'Consumables kit', 'Calibration standard ISO']
     };
-    var ALL_INSTRUMENTS = Object.keys(CONSUMABLE_INSTRUMENTS).sort();
+    // Which Central-Lab section(s) each instrument belongs to. Keys MUST match
+    // CONSUMABLE_INSTRUMENTS above — the map lives here so the two lists cannot
+    // drift apart. Sections: chemistry | toxicology | dna_casework |
+    // dna_database | ngs (App\Models\Equipment::LAB_SECTIONS).
+    //
+    // Derived from the lab's own inventory: an instrument is listed under a
+    // section when that section actually owns one. Shared infrastructure
+    // (fridges, freezers, fume hoods, water purifiers, KARDEX) sits in every
+    // section, because every section has them.
+    //
+    // Anything absent from this map is shown to every section rather than
+    // hidden — a missing entry must not silently make an instrument
+    // unorderable.
+    var ALL_SECTIONS = ['chemistry', 'toxicology', 'dna_casework', 'dna_database', 'ngs'];
+    var INSTRUMENT_SECTIONS = {
+        '3500 Genetic Analyzer': ['dna_casework', 'dna_database'],
+        '7500 RTPCR': ['dna_casework', 'dna_database'],
+        'Hamilton': ['dna_casework', 'dna_database', 'ngs'],
+        'Microscope': ['chemistry', 'dna_casework'],
+        'Scanning Electron Microscope': ['chemistry'],
+        'SEM FEI QUANTA 250': ['chemistry'],
+        'GC-MS Gas Chromatography': ['chemistry', 'toxicology'],
+        'LC/MS MS HPLC with Dual MS': ['chemistry', 'toxicology'],
+        'Ion Chromatography': ['chemistry'],
+        'GC-Head Space with Top Vacuum Injector': ['chemistry', 'toxicology'],
+        'GRIM3': ['chemistry'],
+        'FTIR Infrared Spectrometer': ['chemistry', 'toxicology'],
+        'IonScan device': ['chemistry', 'toxicology'],
+        'SABRE 5000': ['chemistry'],
+        'SMITHS GAS ID SYS': ['chemistry', 'toxicology'],
+        'X-RAY SPECTOMETER EDX-720': ['chemistry'],
+        'Refrigerator': ALL_SECTIONS,
+        'Freezer': ALL_SECTIONS,
+        'HP-LC HPLC': ['chemistry', 'toxicology'],
+        'UV machine Spectroscopy': ['chemistry', 'dna_casework', 'dna_database'],
+        'fume hood': ALL_SECTIONS,
+        'GC Head Space Scion': ['chemistry', 'toxicology'],
+        'Milli-Q Water Purifier Direct-8': ALL_SECTIONS,
+        'Elga DV-25 Water Purifier': ALL_SECTIONS,
+        'KARDEX file storage': ALL_SECTIONS,
+        'Refrigerator and Freezer Cabinet': ALL_SECTIONS,
+        'GC-MS Shimadzu': ['chemistry', 'toxicology'],
+        'IC 6000': ['chemistry'],
+        'IONSCAN 600': ['chemistry', 'toxicology'],
+        'Microwave Digestion Systems': ['toxicology'],
+        'GC-TEA': ['chemistry'],
+        'GC-FID': ['toxicology'],
+        'ICPMS': ['toxicology'],
+        'QTOF X500R': ['chemistry']
+    };
+
+    // The requester's sections, published as JSON by
+    // SupplyWorkorder::buildDynamicContainers(). Empty for admins and for
+    // everyone outside the Central Lab — they get the full list. More than one
+    // when an admin granted extra sections.
+    function userLabSections() {
+        var el = document.getElementById('lab_sections');
+        if (!el || !el.value) return [];
+
+        try {
+            var parsed = JSON.parse(el.value);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function instrumentsForUser() {
+        var sections = userLabSections();
+        var all = Object.keys(CONSUMABLE_INSTRUMENTS).sort();
+
+        if (!sections.length) return all;
+
+        return all.filter(function (name) {
+            var owners = INSTRUMENT_SECTIONS[name];
+            if (!owners) return true; // unmapped -> visible, never silently lost
+
+            return owners.some(function (owner) {
+                return sections.indexOf(owner) !== -1;
+            });
+        });
+    }
+
     var consumableInstrumentItems = []; // { id, instrument, consumables: [{name, quantity}] }
+    var otherItems = []; // { id, name, quantity } — the "Other / أخرى" supply type
     var existingDataLoaded = false;
     var nextConsumableId = 1;
+    var nextOtherId = 1;
 
     // ======================
     // HELPERS
@@ -682,7 +775,7 @@
         html += '<label style="color:var(--panel-text-muted);font-size:12px;display:block;margin-bottom:6px;">\u0627\u062e\u062a\u0631 \u0627\u0644\u062c\u0647\u0627\u0632 / Select Instrument</label>';
         html += '<div style="display:flex;gap:8px;">';
         html += '<select id="consumable_instrument_select" class="w-full" style="flex:2;padding:10px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);font-size:13px;">';
-        html += buildSelectOptions(ALL_INSTRUMENTS, '', '-- \u0627\u062e\u062a\u0631 \u062c\u0647\u0627\u0632 --');
+        html += buildSelectOptions(instrumentsForUser(), '', '-- \u0627\u062e\u062a\u0631 \u062c\u0647\u0627\u0632 --');
         html += '</select>';
         html += '<button type="button" id="consumable_add_instrument_btn" style="background:var(--panel-accent);color:#fff;border:none;padding:10px 20px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;">+ \u0627\u0636\u0627\u0641\u0629</button>';
         html += '</div>';
@@ -788,6 +881,107 @@
     };
 
     // ======================
+    // OTHER ITEMS RENDERING ("أخرى / Other" supply type)
+    // ======================
+    function updateOtherHiddenField() {
+        var field = getContainer('other_items_json_field');
+        if (!field) return;
+        var data = otherItems.map(function (it) {
+            return { name: it.name, quantity: parseInt(it.quantity) || 0 };
+        });
+        field.value = JSON.stringify(data);
+    }
+
+    function renderOtherContainer() {
+        var container = getContainer('other-items-container');
+        if (!container) return;
+
+        var html = '<div style="background:var(--panel-bg);border-radius:10px;border:1px solid var(--panel-border);padding:16px;margin-bottom:16px;">';
+        html += '<div style="color:var(--panel-heading);font-size:14px;font-weight:600;margin-bottom:14px;">الأصناف الأخرى / Other Items</div>';
+
+        // Item selector (predefined + custom) + add button
+        html += '<div style="margin-bottom:16px;">';
+        html += '<label style="color:var(--panel-text-muted);font-size:12px;display:block;margin-bottom:6px;">اختر صنف / Select Item</label>';
+        html += '<div style="display:flex;gap:8px;">';
+        html += '<select id="other_item_select" onchange="window.onOtherSelectChange()" style="flex:2;padding:10px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);font-size:13px;">';
+        html += '<option value="">-- اختر صنف --</option>';
+        for (var i = 0; i < OTHER_ITEMS.length; i++) {
+            html += '<option value="' + OTHER_ITEMS[i].value + '">' + OTHER_ITEMS[i].label + '</option>';
+        }
+        html += '<option value="__custom__">أخرى / Other (اكتب صنف جديد)</option>';
+        html += '</select>';
+        html += '<button type="button" id="other_add_btn" style="background:#10b981;color:#fff;border:none;padding:10px 20px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;">+ اضافة</button>';
+        html += '</div>';
+        html += '<input type="text" id="other_custom_name" placeholder="اكتب اسم الصنف / Type item name" style="display:none;margin-top:8px;width:100%;padding:10px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);font-size:13px;">';
+        html += '</div>';
+
+        // Chosen items list
+        if (otherItems.length === 0) {
+            html += '<div style="padding:20px;text-align:center;color:var(--panel-text-dim);font-size:13px;border:1px dashed var(--panel-border);border-radius:8px;">اختر صنف واضغط "اضافة" / add at least one item</div>';
+        } else {
+            for (var k = 0; k < otherItems.length; k++) {
+                var it = otherItems[k];
+                html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;background:var(--panel-bg-inner);border-radius:6px;padding:8px 10px;">';
+                html += '<span style="flex:1;color:var(--panel-text);font-size:13px;font-weight:600;">' + it.name + '</span>';
+                html += '<label style="color:var(--panel-text-muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px;">الكمية / Qty</label>';
+                html += '<input type="number" value="' + (it.quantity || 1) + '" min="1" style="width:80px;padding:8px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);text-align:center;font-size:13px;font-weight:600;" onchange="window.updateOtherItemQty(' + k + ',this.value)">';
+                html += '<button type="button" onclick="window.removeOtherItem(' + k + ')" style="background:#dc2626;color:#fff;border:none;width:26px;height:26px;border-radius:6px;cursor:pointer;font-size:13px;flex:0 0 auto;">✕</button>';
+                html += '</div>';
+            }
+        }
+
+        html += '</div>';
+        container.innerHTML = html;
+        bindOtherEvents();
+    }
+
+    function bindOtherEvents() {
+        var addBtn = getContainer('other_add_btn');
+        if (!addBtn) return;
+        addBtn.onclick = function () {
+            var select = getContainer('other_item_select');
+            if (!select || !select.value) {
+                alert('اختر صنف اولاً');
+                return;
+            }
+            var name;
+            if (select.value === '__custom__') {
+                var customInput = getContainer('other_custom_name');
+                name = customInput ? customInput.value.trim() : '';
+                if (!name) { alert('اكتب اسم الصنف'); return; }
+            } else {
+                name = select.value;
+            }
+            var exists = otherItems.some(function (it) { return it.name === name; });
+            if (exists) { alert('هذا الصنف موجود بالفعل'); return; }
+            otherItems.push({ id: nextOtherId++, name: name, quantity: 1 });
+            renderOtherContainer();
+            updateOtherHiddenField();
+        };
+    }
+
+    window.onOtherSelectChange = function () {
+        var select = getContainer('other_item_select');
+        var customInput = getContainer('other_custom_name');
+        if (select && customInput) {
+            customInput.style.display = (select.value === '__custom__') ? 'block' : 'none';
+        }
+    };
+
+    window.removeOtherItem = function (index) {
+        otherItems.splice(index, 1);
+        renderOtherContainer();
+        updateOtherHiddenField();
+    };
+
+    window.updateOtherItemQty = function (index, value) {
+        if (otherItems[index]) {
+            otherItems[index].quantity = parseInt(value) || 1;
+        }
+        updateOtherHiddenField();
+    };
+
+    // ======================
     // FORM SUBMISSION HOOK (XHR interceptor for Nova 4 / Inertia)
     // ======================
     (function () {
@@ -807,6 +1001,7 @@
                 updateGasHiddenField();
                 updateInkHiddenField();
                 updateConsumableHiddenField();
+                updateOtherHiddenField();
 
                 var gasField = getContainer('gas_items_json_field');
                 var inkField = getContainer('ink_printers_json_field');
@@ -835,6 +1030,11 @@
                     data.set('consumable_items_json', consumableField.value);
                     console.log('[Gas JS] Injected consumable_items_json into POST');
                 }
+                var otherField = getContainer('other_items_json_field');
+                if (otherField && otherField.value) {
+                    data.set('other_items_json', otherField.value);
+                    console.log('[Gas JS] Injected other_items_json into POST');
+                }
             }
             return origSend.apply(this, arguments);
         };
@@ -856,9 +1056,10 @@
             var gasContainer = getContainer('gas-items-dynamic-container');
             var inkContainer = getContainer('ink-printers-container');
             var consumableContainer = getContainer('consumable-items-container');
+            var otherContainer = getContainer('other-items-container');
             var supplyType = getSupplyTypeValue();
 
-            if (!gasContainer && !inkContainer && !consumableContainer) {
+            if (!gasContainer && !inkContainer && !consumableContainer && !otherContainer) {
                 lastSupplyType = null;
                 return;
             }
@@ -929,6 +1130,17 @@
                             console.log('[Gas JS] Loaded existing consumable items:', consumableInstrumentItems.length);
                         }
                     }
+                    var otherField = getContainer('other_items_json_field');
+                    if (otherField && otherField.value) {
+                        var parsedOther = JSON.parse(otherField.value);
+                        if (Array.isArray(parsedOther) && parsedOther.length > 0) {
+                            otherItems = parsedOther.map(function (it, i) {
+                                return { id: i + 1, name: it.name || '', quantity: it.quantity || 0 };
+                            });
+                            nextOtherId = otherItems.length + 1;
+                            console.log('[Gas JS] Loaded existing other items:', otherItems.length);
+                        }
+                    }
                 } catch (e) {
                     console.log('[Gas JS] Error loading existing data:', e);
                 }
@@ -956,6 +1168,13 @@
                     renderConsumableContainer();
                 } else if (consumableContainer) {
                     consumableContainer.style.display = 'none';
+                }
+
+                if (supplyType === 'other' && otherContainer) {
+                    otherContainer.style.display = 'block';
+                    renderOtherContainer();
+                } else if (otherContainer) {
+                    otherContainer.style.display = 'none';
                 }
             }
         }, 300);

@@ -7,10 +7,15 @@ use App\Nova\Actions\DownloadPdf;
 use App\Nova\Actions\PrintWorkorder;
 use App\Nova\Actions\PrintSparePartsRequest;
 use App\Nova\Actions\ApproveWorkorder;
+use App\Nova\Actions\RejectWorkorder;
 use App\Nova\Actions\WorkorderExport;
 use App\Nova\Actions\ResolveByZoneEngineer;
 use App\Nova\Actions\EscalateToEngineerManager;
+use App\Nova\Actions\ConfirmByEngineerManager;
+use App\Nova\Actions\RejectByEngineerManager;
 use App\Nova\Actions\EngineerManagerResolve;
+use App\Nova\Actions\ResumeFromHold;
+use App\Nova\Actions\ConfirmPpmMaintenance;
 use App\Nova\Actions\ConfirmWorkorder;
 use App\Nova\Actions\RequestExternalParts;
 use App\Nova\Actions\SubmitPartsQuotation;
@@ -45,6 +50,7 @@ class Workorder extends Resource
     use HasWorkflowTimeline;
 
     public static $model = \App\Models\Workorder::class;
+    public static $title = 'id';
 
     public static function label()
     {
@@ -144,20 +150,43 @@ class Workorder extends Resource
             return $this->renderTimelineTable($stages);
         }
 
-        if (in_array($wo->type, ['Corrective', 'Services', 'PPM'])) {
+        // Central-Lab requests skip the engineer layer — one hand-off row instead.
+        if ($this->routedStraightToEngineerManager($wo)) {
+            $stages[] = $this->makeStage(__('Engineer Manager Assignment'), true, __('Assigned'), $wo->engineerManager->name ?? '-', $wo->assigned_to_engineer_manager_at);
+        } elseif (in_array($wo->type, ['Corrective', 'Services', 'PPM'])) {
             $eAssigned = (bool) $wo->engineer_id;
-            $stages[] = $this->makeStage(__('Engineer Assignment'), $eAssigned, $eAssigned ? __('Assigned') : '-', $wo->engineer->name_en ?? '-', $wo->assigned_to_engineer_at);
+            $assignedByName = $wo->assignedToEngineerBy->name ?? ($wo->engineer->name_en ?? '-');
+            $stages[] = $this->makeStage(__('Engineer Assignment'), $eAssigned, $eAssigned ? __('Assigned') : '-', $assignedByName, $wo->assigned_to_engineer_at);
         }
 
         if ($wo->type === 'Corrective') {
             $zResolved = (bool) $wo->zone_engineer_resolved_at;
-            $escalated = (bool) $wo->escalated_to_central_at;
-            $stages[] = $this->makeStage(__('Zone Engineer'), $zResolved || $escalated, $zResolved ? __('Resolved') : ($escalated ? __('Escalated') : '-'), $wo->engineer->name_en ?? '-', $zResolved ? $wo->zone_engineer_resolved_at : ($escalated ? $wo->escalated_to_central_at : null));
+            $escalated = $this->engineerManagerInvolved($wo);
+            $zoneByName = $zResolved
+                ? ($wo->zoneEngineerResolvedBy->name ?? ($wo->engineer->name_en ?? '-'))
+                : ($wo->escalatedToCentralBy->name ?? ($wo->engineer->name_en ?? '-'));
+            if (! $this->routedStraightToEngineerManager($wo)) {
+                $stages[] = $this->makeStage(__('Zone Engineer'), $zResolved || $escalated, $zResolved ? __('Resolved') : ($escalated ? __('Escalated') : '-'), $zoneByName, $zResolved ? $wo->zone_engineer_resolved_at : ($escalated ? $wo->escalated_to_central_at : null));
+            }
+
+            if ($escalated || in_array($wo->wo_status, ['Escalated to Engineer Manager', 'Engineer Manager Resolved'])) {
+                $emConfirmed = (bool) $wo->confirmed_by_engineer_manager_at;
+                $emRejected = $wo->approval_status === 'Rejected' && $wo->approved_at_engineer_manager && !$emConfirmed;
+                $stages[] = $this->makeStage(
+                    __('Engineer Manager Confirmation'),
+                    $emConfirmed || $emRejected,
+                    $emRejected ? __('Rejected') : ($emConfirmed ? __('Confirmed') : __('Pending')),
+                    $wo->confirmedByEngineerManager?->name ?? ($wo->engineerManager?->name ?? '-'),
+                    $emConfirmed ? $wo->confirmed_by_engineer_manager_at : ($emRejected ? $wo->approved_at_engineer_manager : null),
+                    $emRejected ? 'rejected' : null
+                );
+            }
 
             if ($escalated || in_array($wo->wo_status, ['Escalated to Engineer Manager', 'Engineer Manager Resolved'])) {
                 $cResolved = (bool) $wo->central_engineer_resolved_at;
                 $pRequested = (bool) $wo->external_parts_requested_at;
-                $stages[] = $this->makeStage(__('Engineer Manager'), $cResolved || $pRequested, $cResolved ? __('Resolved') : ($pRequested ? __('Parts Requested') : '-'), $wo->centralEngineer->name_en ?? ($wo->engineerManager->name ?? '-'), $cResolved ? $wo->central_engineer_resolved_at : ($pRequested ? $wo->external_parts_requested_at : null));
+                $cResolvedByName = $wo->centralEngineerResolvedBy->name ?? ($wo->centralEngineer->name_en ?? ($wo->engineerManager->name ?? '-'));
+                $stages[] = $this->makeStage(__('Engineer Manager'), $cResolved || $pRequested, $cResolved ? __('Resolved') : ($pRequested ? __('Parts Requested') : '-'), $cResolvedByName, $cResolved ? $wo->central_engineer_resolved_at : ($pRequested ? $wo->external_parts_requested_at : null));
             }
         }
 
@@ -179,6 +208,10 @@ class Workorder extends Resource
             $stages[] = $this->makeStage(__('Admin Approval'), (bool) $wo->parts_approved_at, $wo->parts_approved_at ? __('Approved') : '-', $wo->approvedByAdmin->name ?? '-', $wo->parts_approved_at);
         }
 
+        foreach ($this->buildHoldStages($wo) as $holdStage) {
+            $stages[] = $holdStage;
+        }
+
         $stages[] = $this->makeStage(__('Closure'), (bool) $wo->closed_at, $wo->closed_at ? __('Closed') : '-', '-', $wo->closed_at);
 
         return $this->renderTimelineTable($stages);
@@ -190,8 +223,6 @@ class Workorder extends Resource
 
             // ── INDEX COLUMNS ──
             ID::make(__('WO'), 'id')->hideWhenCreating()->sortable()->showOnPreview(),
-
-            Text::make(__('WO No'), 'no')->onlyOnIndex()->sortable(),
 
             Date::make(__('Work Date'), 'wo_date')->sortable()->onlyOnIndex()->filterable(),
             Date::make(__('Closed At'), 'closed_at')->sortable()->onlyOnIndex()->filterable(),
@@ -666,7 +697,9 @@ class Workorder extends Resource
 
     public function lenses(NovaRequest $request)
     {
-        return [];
+        return [
+            new \App\Nova\Lenses\MyPpmThisMonth,
+        ];
     }
 
     public function actions(NovaRequest $request)
@@ -677,13 +710,18 @@ class Workorder extends Resource
             (new WorkorderExport),
             (new DownloadPdf),
             (new ConfirmWorkorder),
+            (new ConfirmPpmMaintenance),
             (new ChangeWorkorderStatus),
             (new ChangeWorkorderEngineer),
             (new ApproveWorkorder),
+            (new RejectWorkorder),
             (new ResolveByZoneEngineer),
             (new EscalateToEngineerManager),
             (new SubmitPartsQuotation),
+            (new ConfirmByEngineerManager),
+            (new RejectByEngineerManager),
             (new EngineerManagerResolve),
+            (new ResumeFromHold),
         ];
     }
 }

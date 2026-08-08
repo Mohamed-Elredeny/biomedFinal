@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ __('Submit Parts Quotation') }} - {{ $workorder->no }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <title>{{ __('Submit Parts Quotation') }} - {{ $workorder->id }}</title>
+    <script src="/js/tailwind-play-3.4.17.js"></script>
+    <script defer src="/js/alpine-3.15.12.min.js"></script>
     <style>
         [x-cloak] { display: none !important; }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
@@ -72,7 +72,7 @@
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
                     <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-0.5">{{ __('Workorder') }}</p>
-                    <p class="text-base font-bold text-gray-900">{{ $workorder->no }}</p>
+                    <p class="text-base font-bold text-gray-900">{{ $workorder->id }}</p>
                 </div>
                 <div>
                     <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-0.5">{{ __('Equipment') }}</p>

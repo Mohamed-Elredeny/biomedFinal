@@ -6,11 +6,28 @@ use App\Models\Equipment;
 use App\Models\Ppm;
 use App\Models\Workorder;
 use App\Models\Project;
+use App\Support\DashboardFilters;
 use Illuminate\Http\Request;
 use PDF;
 
 class ReportController extends Controller
 {
+    /**
+     * Reports Center filter panel. Rendered inside the real Nova layout via an
+     * Inertia page (see /reports-center) that embeds this view, so it shows the
+     * genuine Nova sidebar + navbar. Lets the admin pick a report type and apply
+     * filters (period, zone, work-order type/status/priority) before printing.
+     */
+    public function center(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user && ($user->hasRole('admin') || $user->hasRole('superadmin')), 403);
+
+        return view('reports.center', [
+            'sites' => DashboardFilters::availableSites(),
+        ]);
+    }
+
     public function monthly00()
     {
         // Example: collect your CMMS data
@@ -409,6 +426,9 @@ class ReportController extends Controller
         if ($status) {
             $query->where('eq_status', $status === 'working');
         }
+        if ($request->boolean('warranty')) {
+            $query->where('warranty_end_date', '>', date('Y-m-d'))->where('retire', false);
+        }
 
         $equipments = $query->orderBy('code')->get();
 
@@ -463,6 +483,7 @@ class ReportController extends Controller
     {
         $startDate = $request->get('start_date', now()->startOfMonth()->format('Y-m-d'));
         $endDate = $request->get('end_date', now()->endOfMonth()->format('Y-m-d'));
+        $siteId = $request->get('site_id');
 
         $engineers = \App\Models\Engineer::with('user')->get();
 
@@ -470,6 +491,10 @@ class ReportController extends Controller
         foreach ($engineers as $engineer) {
             $workorders = Workorder::where('engineer_id', $engineer->id)
                 ->whereBetween('wo_date', [$startDate, $endDate])
+                ->when($siteId, fn ($q) => $q->where(function ($qq) use ($siteId) {
+                    $qq->where('site_id', $siteId)
+                       ->orWhereHas('equipment', fn ($e) => $e->where('site_id', $siteId));
+                }))
                 ->get();
 
             $completed = $workorders->whereIn('wo_status', ['Closed', 'Complete'])->count();

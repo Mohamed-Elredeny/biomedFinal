@@ -1,0 +1,146 @@
+[
+    {
+        "id": 4,
+        "take_no": "TK-SEED-99",
+        "take_date": "2026-01-10",
+        "workorder_id": 99,
+        "created_by": 54,
+        "created_at": "2026-01-10 09:27:00",
+        "updated_at": "2026-01-10 09:27:00"
+    },
+    {
+        "id": 5,
+        "take_no": "TK-SEED-102",
+        "take_date": "2025-11-05",
+        "workorder_id": 102,
+        "created_by": 54,
+        "created_at": "2025-11-05 13:15:00",
+        "updated_at": "2025-11-05 13:15:00"
+    },
+    {
+        "id": 6,
+        "take_no": "TK-SEED-105",
+        "take_date": "2025-11-15",
+        "workorder_id": 105,
+        "created_by": 54,
+        "created_at": "2025-11-15 08:01:00",
+        "updated_at": "2025-11-15 08:01:00"
+    },
+    {
+        "id": 7,
+        "take_no": "TK-SEED-108",
+        "take_date": "2026-03-27",
+        "workorder_id": 108,
+        "created_by": 54,
+        "created_at": "2026-03-27 09:26:00",
+        "updated_at": "2026-03-27 09:26:00"
+    },
+    {
+        "id": 8,
+        "take_no": "TK-SEED-111",
+        "take_date": "2026-04-18",
+        "workorder_id": 111,
+        "created_by": 54,
+        "created_at": "2026-04-18 14:16:00",
+        "updated_at": "2026-04-18 14:16:00"
+    },
+    {
+        "id": 9,
+        "take_no": "TK-SEED-114",
+        "take_date": "2026-05-08",
+        "workorder_id": 114,
+        "created_by": 54,
+        "created_at": "2026-05-08 15:59:00",
+        "updated_at": "2026-05-08 15:59:00"
+    },
+    {
+        "id": 10,
+        "take_no": "TK-SEED-117",
+        "take_date": "2025-09-19",
+        "workorder_id": 117,
+        "created_by": 54,
+        "created_at": "2025-09-19 09:04:00",
+        "updated_at": "2025-09-19 09:04:00"
+    },
+    {
+        "id": 11,
+        "take_no": "TK-SEED-120",
+        "take_date": "2025-08-18",
+        "workorder_id": 120,
+        "created_by": 54,
+        "created_at": "2025-08-18 09:30:00",
+        "updated_at": "2025-08-18 09:30:00"
+    },
+    {
+        "id": 12,
+        "take_no": "TK-SEED-123",
+        "take_date": "2025-12-30",
+        "workorder_id": 123,
+        "created_by": 54,
+        "created_at": "2025-12-30 15:31:00",
+        "updated_at": "2025-12-30 15:31:00"
+    },
+    {
+        "id": 13,
+        "take_no": "TK-SEED-126",
+        "take_date": "2025-09-13",
+        "workorder_id": 126,
+        "created_by": 54,
+        "created_at": "2025-09-13 09:55:00",
+        "updated_at": "2025-09-13 09:55:00"
+    },
+    {
+        "id": 14,
+        "take_no": "TK-SEED-129",
+        "take_date": "2026-04-02",
+        "workorder_id": 129,
+        "created_by": 54,
+        "created_at": "2026-04-02 09:20:00",
+        "updated_at": "2026-04-02 09:20:00"
+    },
+    {
+        "id": 15,
+        "take_no": "TK-SEED-132",
+        "take_date": "2026-01-06",
+        "workorder_id": 132,
+        "created_by": 54,
+        "created_at": "2026-01-06 14:34:00",
+        "updated_at": "2026-01-06 14:34:00"
+    },
+    {
+        "id": 16,
+        "take_no": "TK-SEED-135",
+        "take_date": "2026-04-15",
+        "workorder_id": 135,
+        "created_by": 54,
+        "created_at": "2026-04-15 13:00:00",
+        "updated_at": "2026-04-15 13:00:00"
+    },
+    {
+        "id": 17,
+        "take_no": "TK-SEED-138",
+        "take_date": "2026-06-05",
+        "workorder_id": 138,
+        "created_by": 54,
+        "created_at": "2026-06-05 14:55:00",
+        "updated_at": "2026-06-05 14:55:00"
+    },
+    {
+        "id": 18,
+        "take_no": "TK-SEED-141",
+        "take_date": "2025-10-23",
+        "workorder_id": 141,
+        "created_by": 54,
+        "created_at": "2025-10-23 12:57:00",
+        "updated_at": "2025-10-23 12:57:00"
+    },
+    {
+        "id": 19,
+        "take_no": "TK-SEED-144",
+        "take_date": "2026-03-26",
+        "workorder_id": 144,
+        "created_by": 54,
+        "created_at": "2026-03-26 15:14:00",
+        "updated_at": "2026-03-26 15:14:00"
+    }
+]

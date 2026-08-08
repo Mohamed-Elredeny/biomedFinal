@@ -37,12 +37,8 @@ class EngineerManagerResolve extends Action
                 return Action::message(__('Please select a Hold Reason when resolution is "Needs Spare Parts"'));
             }
 
-            if ($resolution === 'waiting_po' && empty($fields->hold_reason)) {
-                return Action::message(__('Please select a Hold Reason when resolution is "Waiting PO Issuance"'));
-            }
-
-            if ($resolution === 'rejected' && empty($fields->rejection_reason_type)) {
-                return Action::message(__('Please select a Rejection Reason when rejecting'));
+            if ($resolution === 'hold' && empty($fields->hold_reason)) {
+                return Action::message(__('Please select a Hold Reason when resolution is "Hold"'));
             }
 
             if (!empty($fields->engineer_report_pdf)) {
@@ -51,9 +47,16 @@ class EngineerManagerResolve extends Action
 
             switch ($resolution) {
                 case 'fixed':
-                    // Return to Zone Engineer — they will close the workorder
-                    $data['wo_status'] = 'In Process';
+                    // Engineer manager resolved it himself with no spare parts
+                    // needed → close the workorder immediately. No point bouncing
+                    // it back to the zone engineer just to click "Close". The EM
+                    // is recorded as both the resolver and the closer.
+                    $data['wo_status'] = 'Closed';
                     $data['central_engineer_resolved_at'] = now();
+                    $data['central_engineer_resolved_by_id'] = $user->id;
+                    $data['closed_at'] = now();
+                    $data['closed_by'] = $user->id;
+                    $data['repair'] = $fields->engineer_comment;
                     break;
 
                 case 'needs_parts':
@@ -61,29 +64,28 @@ class EngineerManagerResolve extends Action
                     $data['hold_reason'] = $fields->hold_reason;
                     break;
 
-                case 'waiting_po':
-                    // Supply: waiting PO issuance, then waiting vendor delivery
+                case 'hold':
+                    // Supply / Services: hold pending PO issuance or vendor supply.
                     $data['wo_status'] = 'Hold';
-                    $data['hold_reason'] = $fields->hold_reason ?: 'awaiting_po_issuance';
-                    break;
-
-                case 'rejected':
-                    $data['wo_status'] = 'Closed';
-                    $data['rejection_reason_type'] = $fields->rejection_reason_type;
-                    $reasonLabels = [
-                        'outside_maintenance_contract' => __('Outside maintenance contract'),
-                        'no_spare_parts' => __('No spare parts available'),
-                        'damaged_device' => __('Damaged device / جهاز تالف'),
-                        'other' => __('Other'),
-                    ];
-                    $data['hold_reason'] = __('Rejected') . ': ' . ($reasonLabels[$fields->rejection_reason_type] ?? $fields->rejection_reason_type);
+                    $data['hold_reason'] = $fields->hold_reason;
+                    $data['hold_at'] = now();
+                    $data['hold_by_id'] = $user->id;
+                    $data['hold_resumed_at'] = null;
+                    $data['hold_resumed_by_id'] = null;
                     break;
             }
 
             $workorder->update($data);
         }
 
-        return Action::message(__('Resolution applied successfully!'));
+        $message = match ($fields->resolution) {
+            'fixed'       => __('Workorder resolved and closed successfully!'),
+            'needs_parts' => __('Marked as needing spare parts.'),
+            'hold'        => __('Workorder placed on hold.'),
+            default       => __('Resolution applied successfully!'),
+        };
+
+        return Action::message($message);
     }
 
     public function fields(NovaRequest $request)
@@ -91,65 +93,57 @@ class EngineerManagerResolve extends Action
         return [
             Select::make(__('Resolution'), 'resolution')
                 ->options(function () use ($request) {
-                    $resourceIds = $request->input('resources', []);
-                    $wo = null;
-                    if (!empty($resourceIds)) {
-                        $wo = \App\Models\Workorder::find(is_array($resourceIds) ? $resourceIds[0] : $resourceIds);
-                    }
+                    $wo = $this->resolveWorkorderFromRequest($request);
                     $woType = $wo?->type;
 
-                    if ($woType === 'Supply') {
-                        return [
-                            'fixed' => __('Fixed'),
-                            'waiting_po' => __('Waiting PO Issuance'),
-                            'rejected' => __('Reject'),
-                        ];
-                    }
-
-                    if (in_array($woType, ['Corrective', 'PPM']) || !$woType) {
+                    if ($woType === 'Corrective' || !$woType) {
                         return [
                             'fixed' => __('Fixed'),
                             'needs_parts' => __('Needs Spare Parts'),
-                            'rejected' => __('Reject'),
+                        ];
+                    }
+
+                    if (in_array($woType, ['Supply', 'Services', 'PPM'])) {
+                        return [
+                            'fixed' => __('Fixed'),
+                            'hold' => __('Hold'),
                         ];
                     }
 
                     return [
                         'fixed' => __('Fixed'),
-                        'rejected' => __('Reject'),
                     ];
                 })
                 ->rules('required')
                 ->help(__('Select the resolution for this workorder')),
 
-            Select::make(__('Rejection Reason'), 'rejection_reason_type')
-                ->options([
-                    'outside_maintenance_contract' => __('Outside maintenance contract'),
-                    'no_spare_parts' => __('No spare parts available'),
-                    'damaged_device' => __('Damaged device / جهاز تالف'),
-                    'other' => __('Other'),
-                ])
-                ->help(__('Required when rejecting'))
-                ->hide()
-                ->dependsOn(['resolution'], function (Select $field, NovaRequest $request, FormData $form) {
-                    if ($form->resolution === 'rejected') {
-                        $field->show();
-                    }
-                }),
-
             Select::make(__('Hold Reason'), 'hold_reason')
                 ->options([
                     'awaiting_vendor_diagnosis' => __('Awaiting vendor diagnosis'),
                     'awaiting_spare_part_arrival' => __('Awaiting spare parts arrival'),
-                    'awaiting_po_issuance' => __('Waiting PO Issuance'),
-                    'awaiting_vendor_supply' => __('Waiting Supply from Vendor'),
+                    'awaiting_po_issuance' => __('Waiting for PO Issuance'),
+                    'awaiting_vendor_supply' => __('Waiting for Supply from Vendor'),
                     'other' => __('Other'),
                 ])
-                ->help(__('Required when resolution is "Needs Spare Parts" or "Waiting PO Issuance"'))
+                ->help(__('Required when resolution is "Needs Spare Parts" or "Hold"'))
                 ->hide()
                 ->dependsOn(['resolution'], function (Select $field, NovaRequest $request, FormData $form) {
-                    if (in_array($form->resolution, ['needs_parts', 'waiting_po'])) {
-                        $field->show();
+                    if ($form->resolution === 'hold') {
+                        // Supply / Services: appropriate Hold reasons (procurement-related)
+                        $field->show()->options([
+                            'awaiting_po_issuance' => __('Waiting for PO Issuance'),
+                            'awaiting_vendor_supply' => __('Waiting for Supply from Vendor'),
+                            'awaiting_budget_approval' => __('Waiting for Budget Approval'),
+                            'stock_unavailable' => __('Stock Unavailable'),
+                            'other' => __('Other'),
+                        ]);
+                    } elseif ($form->resolution === 'needs_parts') {
+                        // Corrective / PPM: spare parts diagnostic options
+                        $field->show()->options([
+                            'awaiting_vendor_diagnosis' => __('Awaiting vendor diagnosis'),
+                            'awaiting_spare_part_arrival' => __('Awaiting spare parts arrival'),
+                            'other' => __('Other'),
+                        ]);
                     }
                 }),
 
@@ -171,22 +165,53 @@ class EngineerManagerResolve extends Action
         ];
     }
 
+    protected function resolveWorkorderFromRequest(NovaRequest $request): ?\App\Models\Workorder
+    {
+        $id = null;
+
+        $resources = $request->input('resources');
+        if (!empty($resources)) {
+            $id = is_array($resources) ? ($resources[0] ?? null) : $resources;
+        }
+
+        $id = $id ?: $request->route('resourceId');
+        $id = $id ?: $request->input('resourceId');
+        $id = $id ?: $request->query('resourceId');
+
+        return $id ? \App\Models\Workorder::find($id) : null;
+    }
+
     public function authorizedToSee(\Illuminate\Http\Request $request)
     {
-        return $request->user()->hasRole('engineer_manager');
+        $user = $request->user();
+        return $user->hasRole('engineer_manager')
+            || $user->hasRole('admin')
+            || $user->hasRole('superadmin');
     }
 
     public function authorizedToRun(\Illuminate\Http\Request $request, $model)
     {
-        if (!$request->user()->hasRole('engineer_manager')) {
+        $user = $request->user();
+
+        $isEM = $user->hasRole('engineer_manager');
+        // Admin override on all non-Corrective types so the request never gets stuck.
+        $isAdminOverride = ($user->hasRole('admin') || $user->hasRole('superadmin'))
+            && in_array($model->type, ['Supply', 'Services', 'PPM']);
+
+        if (!$isEM && !$isAdminOverride) {
             return false;
         }
 
-        if (!$request->user()->canViewWorkorderType($model->type)) {
+        if ($isEM && !$user->canViewWorkorderType($model->type)) {
             return false;
         }
 
         if ($model->wo_status !== 'Escalated to Engineer Manager') {
+            return false;
+        }
+
+        // Confirmation step required before any resolution.
+        if ($model->confirmed_by_engineer_manager_at === null) {
             return false;
         }
 

@@ -3,7 +3,7 @@
 namespace App\Nova\Metrics;
 
 use App\Models\Equipment;
-use App\Models\Workorder;
+use App\Support\DashboardFilters;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Metrics\Partition;
 use Laravel\Nova\Metrics\PartitionResult;
@@ -11,21 +11,27 @@ use Laravel\Nova\Metrics\PartitionResult;
 class EquipmentByStatus extends Partition
 {
     public $refreshWhenActionRuns = true;
+
     public function calculate(NovaRequest $request): PartitionResult
     {
-        $activeEquipment = Equipment::where('retire', false)->where('transfer_out', false);
+        $filters = new DashboardFilters($request);
 
-        $outOfService = Equipment::where(function ($q) {
-            $q->where('eq_status', false)->orWhere('retire', true);
-        })->count();
+        $activeEquipment = Equipment::where('retire', false)->where('transfer_out', false);
+        $filters->applyEquipment($activeEquipment);
+
+        $outOfService = (clone $activeEquipment)->newQuery()
+            ->where(function ($q) {
+                $q->where('eq_status', false)->orWhere('retire', true);
+            });
+        $filters->applyEquipment($outOfService);
 
         $equipWithOpenCorrectiveWOs = Equipment::where('retire', false)
             ->where('transfer_out', false)
             ->where('eq_status', '!=', false)
             ->whereHas('workorders', function ($q) {
-                $q->where('type', 'Corrective')
-                    ->whereNotIn('wo_status', ['Closed', 'Complete']);
-            })->count();
+                $q->where('type', 'Corrective')->whereNotIn('wo_status', ['Closed', 'Complete']);
+            });
+        $filters->applyEquipment($equipWithOpenCorrectiveWOs);
 
         $currentMonth = strtolower(now()->format('M'));
         $monthMap = [
@@ -38,7 +44,7 @@ class EquipmentByStatus extends Partition
 
         $ppmDue = 0;
         if ($monthColumn) {
-            $ppmDue = Equipment::where('retire', false)
+            $ppmDueQ = Equipment::where('retire', false)
                 ->where('transfer_out', false)
                 ->where('eq_status', '!=', false)
                 ->where($monthColumn, true)
@@ -49,21 +55,23 @@ class EquipmentByStatus extends Partition
                         ->whereIn('wo_status', ['Complete', 'Closed']);
                 })
                 ->whereDoesntHave('workorders', function ($q) {
-                    $q->where('type', 'Corrective')
-                        ->whereNotIn('wo_status', ['Closed', 'Complete']);
-                })
-                ->count();
+                    $q->where('type', 'Corrective')->whereNotIn('wo_status', ['Closed', 'Complete']);
+                });
+            $filters->applyEquipment($ppmDueQ);
+            $ppmDue = $ppmDueQ->count();
         }
 
-        $totalActive = (clone $activeEquipment)->count();
-        $working = $totalActive - $equipWithOpenCorrectiveWOs - $ppmDue;
+        $totalActive = $activeEquipment->count();
+        $maint = $equipWithOpenCorrectiveWOs->count();
+        $outCount = $outOfService->count();
+        $working = $totalActive - $maint - $ppmDue;
         if ($working < 0) $working = 0;
 
         return $this->result([
             __('Working') => $working,
-            __('Under Maintenance') => $equipWithOpenCorrectiveWOs,
+            __('Under Maintenance') => $maint,
             __('PPM Due') => $ppmDue,
-            __('Out of Service') => $outOfService,
+            __('Out of Service') => $outCount,
         ])->colors([
             __('Working') => '#22c55e',
             __('Under Maintenance') => '#f97316',
@@ -74,7 +82,6 @@ class EquipmentByStatus extends Partition
 
     public function cacheFor()
     {
-        // return now()->addMinutes(5);
     }
 
     public function uriKey()

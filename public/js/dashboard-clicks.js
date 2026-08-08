@@ -18,6 +18,15 @@
         'Low Stock Supplies': function() { return '/resources/supplies'; },
         'مواد منخفضة المخزون': function() { return '/resources/supplies'; },
 
+        // ── New Workorders ──
+        'New Workorders': function() { return '/resources/corrective-workorders'; },
+        'اوامر اصلاح جديدة': function() { return '/resources/corrective-workorders'; },
+        'أوامر اصلاح جديدة': function() { return '/resources/corrective-workorders'; },
+        'أوامر إصلاح جديدة': function() { return '/resources/corrective-workorders'; },
+        'اوامر إصلاح جديدة': function() { return '/resources/corrective-workorders'; },
+        'أوامر عمل جديدة': function() { return '/resources/corrective-workorders'; },
+        'اوامر عمل جديدة': function() { return '/resources/corrective-workorders'; },
+
         // ── Corrective ──
         'Open Cor Workorders': function() { return '/resources/corrective-workorders'; },
         'أوامر الإصلاح المفتوحة': function() { return '/resources/corrective-workorders'; },
@@ -113,8 +122,33 @@
         'Delayed Purchaseorders': function() { return '/resources/purchaseorders'; },
     };
 
+    // PHP-provided card→URL map (App\Providers\NovaServiceProvider). Keyed by the
+    // same __() names the metrics render, so it can't drift when a translation
+    // changes — unlike the hardcoded Arabic map above.
+    function readInjectedLinks() {
+        try {
+            if (window.Nova && typeof window.Nova.config === 'function') {
+                return window.Nova.config('dashboardCardLinks') || {};
+            }
+        } catch (e) {}
+        return {};
+    }
+
+    // Carry the dashboard's current zone/date filter into the drill-down URL.
+    function withDashboardFilters(url) {
+        var cur = new URLSearchParams(window.location.search);
+        var extra = [];
+        ['site_id', 'from', 'to'].forEach(function (k) {
+            var v = cur.get(k);
+            if (v) extra.push(k + '=' + encodeURIComponent(v));
+        });
+        if (!extra.length) return url;
+        return url + (url.indexOf('?') === -1 ? '?' : '&') + extra.join('&');
+    }
+
     function enhance() {
         if (location.pathname.indexOf('/dashboards') === -1) return;
+        var injected = readInjectedLinks();
 
         document.querySelectorAll('h3').forEach(function(h3) {
             var card = h3.closest('.rounded-lg');
@@ -125,11 +159,19 @@
             var title = h3.textContent.trim();
             if (!title || title.length < 2) return;
 
-            var getUrl = R[title];
-            if (!getUrl) {
-                for (var key in R) {
-                    if (title.indexOf(key) !== -1 || key.indexOf(title) !== -1) {
-                        getUrl = R[key]; break;
+            var getUrl;
+            // 1) PHP-injected exact match wins (self-healing, filtered drill-down).
+            if (injected[title]) {
+                var injectedUrl = injected[title];
+                getUrl = function () { return withDashboardFilters(injectedUrl); };
+            } else {
+                // 2) Fallback: the legacy in-file map (equipment / POs / other KPIs).
+                getUrl = R[title];
+                if (!getUrl) {
+                    for (var key in R) {
+                        if (title.indexOf(key) !== -1 || key.indexOf(title) !== -1) {
+                            getUrl = R[key]; break;
+                        }
                     }
                 }
             }

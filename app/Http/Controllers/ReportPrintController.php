@@ -157,25 +157,11 @@ class ReportPrintController extends Controller
             'parts_cost'   => $workorders->sum('parts_cost'),
         ];
 
-        // 5M maintenance budget (year-to-date). Only Corrective (Repair)
-        // work orders draw down the budget — parts taken and purchase orders
-        // tied to a non-corrective WO (PPM / Supply / Services) are excluded.
-        $budgetTotal = 5000000;
-        $spentParts  = \App\Models\SparepartTakepart::whereYear('created_at', now()->year)
-            ->whereHas('workorder', fn ($q) => $q->where('type', 'Corrective'))
-            ->get()->sum(fn ($p) => (float) $p->taken_price * (int) $p->taken_qty);
-        $spentPO = (float) \App\Models\Purchaseorder::whereYear('created_at', now()->year)
-            ->where('po_status', '!=', 'Canceled')
-            ->whereHas('workorder', fn ($q) => $q->where('type', 'Corrective'))
-            ->sum('po_price');
-        $budget = [
-            'total'     => $budgetTotal,
-            'spent'     => $spentParts + $spentPO,
-            'remaining' => $budgetTotal - ($spentParts + $spentPO),
-            'parts'     => $spentParts,
-            'po'        => $spentPO,
-        ];
-        $budget['percent'] = $budgetTotal > 0 ? round($budget['spent'] / $budgetTotal * 100, 1) : 0;
+        // 5M maintenance budget (year-to-date). Only Corrective (Repair) work
+        // orders draw down the budget — parts taken and purchase orders tied to
+        // a non-corrective WO (PPM / Supply / Services) are excluded.
+        // Shared with the dashboard card so both always show the same number.
+        $budget = \App\Support\MaintenanceBudget::summary();
 
         $typeLabels = [
             'Corrective' => 'Repair / إصلاح',

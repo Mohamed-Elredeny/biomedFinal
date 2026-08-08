@@ -51,7 +51,8 @@ class CloseWorkorderRequest extends Action
             File::make(__('Shipping Bill - بوليصة الشحن'), 'shipping_bill')
                 ->disk('public')
                 ->path('workorders/shipping-bills')
-                ->help(__('Upload shipping bill — رفع بوليصة الشحن')),
+                ->rules('required')
+                ->help(__('Upload shipping bill — رفع بوليصة الشحن (مطلوب)')),
         ];
     }
 
@@ -69,9 +70,22 @@ class CloseWorkorderRequest extends Action
             return false;
         }
 
-        // Corrective / PPM: close after parts installed
+        // Engineer Manager must Confirm/Reject the escalated workorder before any other action.
+        if ($user->hasRole('engineer_manager')
+            && $model->wo_status === 'Escalated to Engineer Manager'
+            && $model->confirmed_by_engineer_manager_at === null) {
+            return false;
+        }
+
+        // Corrective / PPM: close after parts installed, OR once it has been
+        // resolved WITHOUT needing spare parts — i.e. the engineer manager
+        // resolved it himself (central_engineer_resolved_at) or the zone
+        // engineer resolved it (zone_engineer_resolved_at). Without this the
+        // EM-resolved-no-parts case (status 'In Process') had no Close action.
         if (in_array($model->type, ['Corrective', 'PPM'])) {
-            return $model->wo_status === 'Parts Installed';
+            return $model->wo_status === 'Parts Installed'
+                || $model->central_engineer_resolved_at !== null
+                || $model->zone_engineer_resolved_at !== null;
         }
 
         // Services (IT): close when In Process or Escalated

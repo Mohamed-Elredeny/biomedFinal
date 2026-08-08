@@ -4,66 +4,42 @@ namespace App\Nova\Metrics;
 
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Metrics\Value;
-use Laravel\Nova\Nova;
 use App\Models\Equipment;
 
 class UserTotalEquipment extends Value
 {
     public $refreshWhenActionRuns = true;
+
     /**
-     * Calculate the value of the metric.
+     * Counts what this person can actually raise a request for — the same set
+     * the Equipment screen and the work-order device pickers offer them.
+     *
+     * The site/department count alone used to be the whole answer, which showed
+     * a Central-Lab chemistry requester all 223 devices in the laboratory
+     * instead of their own section's. visibleTo() adds the section rule (plus
+     * the shared, section-less lab devices) and is a no-op for everyone else.
      *
      * @param  \Laravel\Nova\Http\Requests\NovaRequest  $request
      * @return mixed
      */
     public function calculate(NovaRequest $request)
     {
-       
-       if ($site = $request->user()->site) {
-                    $site = $request->user()->site->id;
-                     return  $this->result( Equipment::where('retire', false)->where('transfer_out',false)->where('site_id', $site)->count()) ->format('0,0');
-                } else if($dep = $request->user()->department) {
-                    $dep = $request->user()->department->id;
-                    return  $this->result( Equipment::where('retire', false)->where('transfer_out',false)->where('department_id', $dep)->count()) ->format('0,0');
-                }else {
+        $user = $request->user();
 
-                    return 0 ;
-                }
-       
-       
-       
-       
-       
-       
-       
-       
-        if ($dep = $request->user()->department) {
-                    $dep = $request->user()->department->id;
-                    return  $this->result( Equipment::where('retire', false)->where('transfer_out',false)->where('department_id', $dep)->count()) ->format('0,0');
-                } else {
+        $query = Equipment::where('retire', false)
+            ->where('transfer_out', false)
+            ->visibleTo($user);
 
-                    return 0 ;
-                }
-        
+        if ($site = $user->site) {
+            $query->where('site_id', $site->id);
+        } elseif ($dep = $user->department) {
+            $query->where('department_id', $dep->id);
+        } else {
+            return $this->result(0)->format('0,0');
+        }
+
+        return $this->result($query->count())->format('0,0');
     }
-
-    /**
-     * Get the ranges available for the metric.
-     *
-     * @return array
-     */
-    // public function ranges()
-    // {
-    //     return [
-    //         30 => Nova::__('30 Days'),
-    //         60 => Nova::__('60 Days'),
-    //         365 => Nova::__('365 Days'),
-    //         'TODAY' => Nova::__('Today'),
-    //        'QTD' => Nova::__('Quarter To Date'),
-    //          'MTD' => Nova::__('Month To Date'),
-    //         'YTD' => Nova::__('Year To Date'),
-    //     ];
-    // }
 
     /**
      * Determine the amount of time the results of the metric should be cached.
@@ -75,14 +51,10 @@ class UserTotalEquipment extends Value
         // return now()->addMinutes(5);
     }
 
-     public $icon = 'desktop-computer';
+    public $icon = 'desktop-computer';
 
-
-      public function name()
+    public function name()
     {
-        // return __('User Total Equipment');
         return __('Total Equipment');
-
     }
-
 }

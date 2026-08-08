@@ -30,6 +30,7 @@ class Workorder extends Model
         'confirmed_by_engineer_manager_at' => 'datetime',
         'submitted_at' => 'datetime',
         'assigned_to_engineer_at' => 'datetime',
+        'assigned_to_engineer_manager_at' => 'datetime',
         'closed_at' => 'datetime',
         // New external parts workflow timestamps
         'external_parts_requested_at' => 'datetime',
@@ -45,6 +46,7 @@ class Workorder extends Model
         'gas_items' => 'array',
         'ink_printers' => 'array',
         'consumable_items' => 'array',
+        'other_items' => 'array',
     ];
     public static function boot()
     {
@@ -206,6 +208,22 @@ class Workorder extends Model
                 }
                 $workorder->consumable_instrument = implode(', ', array_unique($allInstruments));
                 $workorder->consumable_type = implode(', ', $allConsumables);
+                $workorder->supply_qty = $totalQty;
+            } elseif ($supplyType === 'other') {
+                $json = $request->input('other_items_json');
+                if (!$json) {
+                    return;
+                }
+                $decoded = json_decode($json, true);
+                if (!is_array($decoded) || count($decoded) === 0) {
+                    return;
+                }
+
+                $workorder->other_items = $decoded;
+                $totalQty = 0;
+                foreach ($decoded as $item) {
+                    $totalQty += intval($item['quantity'] ?? 0);
+                }
                 $workorder->supply_qty = $totalQty;
             }
         });
@@ -442,6 +460,87 @@ class Workorder extends Model
 
 
 
+    /**
+     * The Central-Lab section this request belongs to, or null when it is not a
+     * lab request at all.
+     *
+     * The DEVICE decides when there is one. Supply requests (gas, ink, أخرى)
+     * frequently carry no device, so those fall back to the section their
+     * requester works in.
+     */
+    public function labSection(): ?string
+    {
+        if ($equipment = $this->equipment) {
+            return $equipment->lab_specialty ?: null;
+        }
+
+        return User::sectionForSpecialty($this->user?->specialty);
+    }
+
+    /**
+     * Narrow work orders to the Central-Lab section a viewer belongs to.
+     *
+     * The approval chain inside the lab runs per SECTION, not per site: the
+     * chemistry manager approves chemistry requests and never sees toxicology's.
+     * Mirrors labSection() above — match on the device's section, or on the
+     * requester's specialty when the request carries no device.
+     *
+     * A request raised on a SHARED lab device (a fume hood, a freezer — no
+     * section of its own) reaches every section, matching the device rule in
+     * Equipment::scopeVisibleTo(). Whoever's fume hood it is, that section's
+     * manager has to be able to act on the request.
+     *
+     * A no-op for admins and for everyone outside the Central Laboratory, so it
+     * is safe to chain unconditionally.
+     */
+    public function scopeInSectionOf($query, ?User $user)
+    {
+        $sections = $user?->labSections() ?? [];
+
+        if (! $sections) {
+            return $query;
+        }
+
+        $specialties = [];
+        foreach ($sections as $section) {
+            $specialties = array_merge($specialties, User::specialtiesForSection($section));
+        }
+
+        return $query->where(function ($q) use ($sections, $specialties) {
+            $q->whereHas('equipment', fn ($eq) => $eq->where(fn ($e) => $e
+                    ->whereIn('lab_specialty', $sections)
+                    ->orWhere(fn ($shared) => $shared
+                        ->where('is_central_lab', true)
+                        ->whereNull('lab_specialty'))))
+                ->orWhere(fn ($noDevice) => $noDevice
+                    ->whereDoesntHave('equipment')
+                    ->whereHas('user', fn ($u) => $u->whereIn('specialty', $specialties)));
+        });
+    }
+
+    /**
+     * Narrow work orders to the zones (sites) a viewer may see.
+     *
+     * A no-op unless an admin granted the user extra zones — without grants the
+     * callers' own single-site rules still apply, unchanged. Matches on the
+     * device's site, or on the requester's when the request carries no device.
+     */
+    public function scopeInZonesOf($query, ?User $user)
+    {
+        $siteIds = $user?->allowedSiteIds();
+
+        if (! $siteIds) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($siteIds) {
+            $q->whereHas('equipment', fn ($eq) => $eq->whereIn('site_id', $siteIds))
+                ->orWhere(fn ($noDevice) => $noDevice
+                    ->whereDoesntHave('equipment')
+                    ->whereHas('user', fn ($u) => $u->whereIn('site_id', $siteIds)));
+        });
+    }
+
     public function approvedByManager(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by_manager');
@@ -555,6 +654,7 @@ class Workorder extends Model
             'gas' => __('Gas'),
             'ink' => __('Ink'),
             'consumable' => __('Consumable'),
+            'other' => __('Other'),
             default => '-',
         };
     }
@@ -571,8 +671,25 @@ class Workorder extends Model
             ? ($this->equipment?->code ?? '-')
             : ($this->beneficiary_name ?? '-'),
             'consumable' => $this->getConsumableItemsDisplay(),
+            'other' => $this->getOtherItemsDisplay(),
             default => '-',
         };
+    }
+
+    public function getOtherItemsDisplay(): string
+    {
+        if (!empty($this->other_items) && is_array($this->other_items)) {
+            $parts = [];
+            foreach ($this->other_items as $item) {
+                if (!empty($item['name'])) {
+                    $parts[] = ($item['name']) . ' (' . ($item['quantity'] ?? 0) . ')';
+                }
+            }
+            if (!empty($parts)) {
+                return implode(', ', $parts);
+            }
+        }
+        return '-';
     }
 
     public function getConsumableItemsDisplay(): string

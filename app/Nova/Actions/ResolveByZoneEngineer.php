@@ -22,14 +22,16 @@ class ResolveByZoneEngineer extends Action
 
     public function handle(ActionFields $fields, Collection $models)
     {
+        $userId = auth()->id();
         foreach ($models as $workorder) {
             $data = [
                 'wo_status' => 'Closed',
                 'engineer_comment' => $fields->engineer_comment,
                 'zone_engineer_resolved_at' => now(),
+                'zone_engineer_resolved_by_id' => $userId,
                 'repair' => $fields->engineer_comment,
                 'closed_at' => now(),
-                'closed_by' => auth()->id(),
+                'closed_by' => $userId,
             ];
 
             if ($fields->engineer_report_pdf) {
@@ -78,7 +80,12 @@ class ResolveByZoneEngineer extends Action
             return false;
         }
 
-        // Only show when WO is In Process
+        // Zone engineer can self-resolve ONLY Corrective workorders.
+        // PPM / Services / Supply must be escalated to Engineer Manager.
+        if ($model->type !== 'Corrective') {
+            return false;
+        }
+
         if ($model->wo_status !== 'In Process') {
             return false;
         }

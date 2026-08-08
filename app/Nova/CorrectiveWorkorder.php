@@ -2,6 +2,7 @@
 namespace App\Nova;
 
 use App\Nova\Actions\ApproveWorkorder;
+use App\Nova\Actions\RejectWorkorder;
 use App\Nova\Actions\ChangeWorkorderEngineer;
 use App\Nova\Actions\ChangeWorkorderStatus;
 use App\Nova\Actions\PrintWorkorder;
@@ -10,12 +11,16 @@ use App\Nova\Actions\WorkorderExport;
 use App\Nova\Actions\ResolveByZoneEngineer;
 use App\Nova\Actions\EscalateToEngineerManager;
 use App\Nova\Actions\RequestExternalParts;
+use App\Nova\Actions\ConfirmByEngineerManager;
+use App\Nova\Actions\RejectByEngineerManager;
 use App\Nova\Actions\EngineerManagerResolve;
+use App\Nova\Actions\ResumeFromHold;
 use App\Nova\Actions\SubmitPartsQuotation;
 use App\Nova\Actions\ApprovePartsQuotation;
 use App\Nova\Actions\ApproveExternalParts;
 use App\Nova\Actions\ConfirmWorkorder;
 use App\Nova\Filters\Site;
+use App\Nova\Filters\WorkorderStatusScope;
 use App\Nova\Traits\HasWorkflowTimeline;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -66,7 +71,18 @@ class CorrectiveWorkorder extends Resource
     {
         $query = $query->where('type', 'Corrective');
 
+        // Dashboard card drill-down (quick_status + zone/date), no-op when absent.
+        \App\Support\DashboardFilters::applyDrilldown($query, $request);
+
         $user = $request->user();
+
+        // An admin can deny this work-order type to ANY account, not just to
+        // كبير المهندسين (Users → Actions → «إدارة الصلاحيات»). Unconfigured
+        // accounts are unrestricted, so this is a no-op for almost everyone.
+        if (! $user->canViewWorkorderType('Corrective')) {
+            return $query->whereRaw('0 = 1');
+        }
+
         $role = $user->roles()->first() ? $user->roles()->first()->name : 'user';
 
         // Handover: get IDs of users on leave who handed over to current user
@@ -93,15 +109,16 @@ class CorrectiveWorkorder extends Resource
                 }
                 return $query->whereRaw('0 = 1');
             case 'engineer_manager':
-                if (!$user->canViewWorkorderType('Corrective')) {
-                    return $query->whereRaw('0 = 1');
-                }
-                break;
+                // Sees every zone unless an admin narrowed them to some.
+                return $query->inZonesOf($user)->inSectionOf($user);
             case 'user':
             case 'manager':
-                $query->where(function ($q) use ($user, $handoverUserIds) {
-                    if ($site = $user->site) {
-                        $q->whereHas('equipment', fn($eq) => $eq->where('site_id', $site->id));
+                // Own zone, plus any extra zones an admin granted (user_zones).
+                $siteIds = $user->allowedSiteIds() ?: ($user->site ? [$user->site->id] : []);
+
+                $query->where(function ($q) use ($user, $siteIds, $handoverUserIds) {
+                    if ($siteIds) {
+                        $q->whereHas('equipment', fn($eq) => $eq->whereIn('site_id', $siteIds));
                     } elseif ($dep = $user->department) {
                         $q->whereHas('equipment', fn($eq) => $eq->where('department_id', $dep->id));
                     }
@@ -109,7 +126,9 @@ class CorrectiveWorkorder extends Resource
                         $q->orWhereIn('user_id', $handoverUserIds);
                     }
                 });
-                return $query;
+
+                // Inside the Central Lab the chain runs per section, not per site.
+                return $query->inSectionOf($user);
         }
 
         return $query;
@@ -125,9 +144,18 @@ class CorrectiveWorkorder extends Resource
         return '/resources/' . static::uriKey();
     }
 
+    /**
+     * A corrective request is opened by the department that owns the device —
+     * never by an engineer.
+     *
+     * Central-Lab section users open corrective requests like everyone else;
+     * what narrows them is the DEVICE list, not the resource — the Equipment
+     * picker below runs through Equipment::scopeVisibleTo(), so a chemistry user
+     * only ever sees chemistry devices.
+     */
     public static function authorizedToCreate(Request $request)
     {
-        return true;
+        return (bool) $request->user()?->canCreateWorkorderRequest();
     }
 
     private function isAdmin($request)
@@ -160,32 +188,36 @@ class CorrectiveWorkorder extends Resource
             return $this->renderTimelineTable($stages);
         }
 
-        $eAssigned = (bool) $wo->engineer_id;
-        $stages[] = $this->makeStage(__('Engineer Assignment'), $eAssigned, $eAssigned ? __('Assigned') : '-', $wo->engineer->name_en ?? '-', $wo->assigned_to_engineer_at);
+        foreach ($this->buildEngineerStages($wo) as $engineerStage) {
+            $stages[] = $engineerStage;
+        }
 
-        $awaitingConfirm = $wo->wo_status === 'Awaiting Confirmation';
-        $confirmed = (bool) $wo->confirmed_by_engineer_at;
-        $stages[] = $this->makeStage(__('Engineer Confirmation'), $confirmed, $confirmed ? __('Confirmed') : ($awaitingConfirm ? __('Pending') : '-'), $wo->engineer->name_en ?? '-', $wo->confirmed_by_engineer_at);
+        $escalated = $this->engineerManagerInvolved($wo);
 
-        $zResolved = (bool) $wo->zone_engineer_resolved_at;
-        $escalated = (bool) $wo->escalated_to_central_at;
-        $stages[] = $this->makeStage(__('Zone Engineer'), $zResolved || $escalated, $zResolved ? __('Resolved') : ($escalated ? __('Escalated') : '-'), $wo->engineer->name_en ?? '-', $zResolved ? $wo->zone_engineer_resolved_at : ($escalated ? $wo->escalated_to_central_at : null));
+        if ($escalated || in_array($wo->wo_status, ['Escalated to Engineer Manager', 'Engineer Manager Resolved', 'Need Parts'])) {
+            $emConfirmed = (bool) $wo->confirmed_by_engineer_manager_at;
+            $emRejected = $wo->approval_status === 'Rejected' && $wo->approved_at_engineer_manager && !$emConfirmed;
+            $stages[] = $this->makeStage(
+                __('Engineer Manager Confirmation'),
+                $emConfirmed || $emRejected,
+                $emRejected ? __('Rejected') : ($emConfirmed ? __('Confirmed') : __('Pending')),
+                $wo->confirmedByEngineerManager?->name ?? ($wo->engineerManager?->name ?? '-'),
+                $emConfirmed ? $wo->confirmed_by_engineer_manager_at : ($emRejected ? $wo->approved_at_engineer_manager : null),
+                $emRejected ? 'rejected' : null
+            );
+        }
 
         if ($escalated || in_array($wo->wo_status, ['Escalated to Engineer Manager', 'Engineer Manager Resolved', 'Need Parts'])) {
             $cResolved = (bool) $wo->central_engineer_resolved_at;
             $pRequested = (bool) $wo->external_parts_requested_at;
             $needParts = $wo->wo_status === 'Need Parts';
             $emAction = $cResolved ? __('Resolved') : ($needParts ? __('Needs Spare Parts') : ($pRequested ? __('Parts Requested') : '-'));
-            $stages[] = $this->makeStage(__('Engineer Manager'), $cResolved || $pRequested || $needParts, $emAction, $wo->centralEngineer->name_en ?? ($wo->engineerManager->name ?? '-'), $cResolved ? $wo->central_engineer_resolved_at : ($pRequested ? $wo->external_parts_requested_at : null));
+            $cResolvedByName = $wo->centralEngineerResolvedBy->name ?? ($wo->centralEngineer->name_en ?? ($wo->engineerManager->name ?? '-'));
+            $stages[] = $this->makeStage(__('Engineer Manager'), $cResolved || $pRequested || $needParts, $emAction, $cResolvedByName, $cResolved ? $wo->central_engineer_resolved_at : ($pRequested ? $wo->external_parts_requested_at : null));
         }
 
-        if (in_array($wo->wo_status, ['Need Parts', 'Waiting Parts', 'Hold']) && $wo->hold_reason) {
-            $holdReasonLabels = [
-                'awaiting_vendor_diagnosis' => __('Awaiting vendor diagnosis'),
-                'awaiting_spare_part_arrival' => __('Awaiting spare parts arrival'),
-            ];
-            $holdDisplay = $holdReasonLabels[$wo->hold_reason] ?? $wo->hold_reason;
-            $stages[] = $this->makeStage(__('Hold / Need Parts'), false, $holdDisplay, $wo->engineerManager->name ?? ($wo->engineer->name_en ?? '-'), null);
+        foreach ($this->buildHoldStages($wo) as $holdStage) {
+            $stages[] = $holdStage;
         }
 
         if ($wo->external_parts_requested_at || in_array($wo->wo_status, ['External Parts Requested', 'Parts Under Review', 'Parts Approved'])) {
@@ -255,8 +287,6 @@ class CorrectiveWorkorder extends Resource
 
             // ── INDEX COLUMNS ──
             ID::make(__('WO'), 'id')->sortable()->showOnPreview()->hideWhenCreating(),
-
-            Text::make(__('WO No'), 'no')->onlyOnIndex()->sortable(),
 
             Text::make(__('Equip Code'), function () {
                 return $this->resource->equipment->code ?? '-';
@@ -349,7 +379,8 @@ class CorrectiveWorkorder extends Resource
                 ->nullable()->hideFromIndex()
                 ->options(function () {
                     $user = auth()->user();
-                    $query = \App\Models\Equipment::with(['equipname', 'site', 'building', 'floor', 'department']);
+                    $query = \App\Models\Equipment::with(['equipname', 'site', 'building', 'floor', 'department'])
+                        ->visibleTo($user);
                     if ($user->hasRole('user') || $user->hasRole('manager') || $user->hasRole('engineer')) {
                         if ($site = $user->site) {
                             $query->where('site_id', $site->id);
@@ -446,9 +477,6 @@ class CorrectiveWorkorder extends Resource
                         && !in_array($this->resource->wo_status, ['New', null])
                     ),
 
-                Text::make(__('WO No'), 'no')->onlyOnDetail()
-                    ->canSee(fn($r) => !in_array($this->resource->wo_status, ['New', null])),
-
                 Textarea::make(__('Rejection / Hold Reason'), 'hold_reason')
                     ->onlyOnDetail()->alwaysShow()
                     ->canSee(fn($r) => !in_array($this->resource->wo_status, ['New', null])),
@@ -540,6 +568,7 @@ class CorrectiveWorkorder extends Resource
     public function filters(NovaRequest $request)
     {
         return [
+            new WorkorderStatusScope(),
             new Site(),
         ];
     }
@@ -555,6 +584,7 @@ class CorrectiveWorkorder extends Resource
             (new PrintWorkorder),
             (new ConfirmWorkorder),
             (new ApproveWorkorder),
+            (new RejectWorkorder),
             (new WorkorderExport),
             (new ChangeWorkorderStatus),
             (new ChangeWorkorderEngineer),
@@ -566,7 +596,10 @@ class CorrectiveWorkorder extends Resource
             (new \App\Nova\Actions\ConfirmPartsInstalled),
             (new \App\Nova\Actions\CloseWorkorderRequest),
             (new ApproveExternalParts),
+            (new ConfirmByEngineerManager),
+            (new RejectByEngineerManager),
             (new EngineerManagerResolve),
+            (new ResumeFromHold),
         ];
     }
 

@@ -4,6 +4,7 @@ namespace App\Nova\Dashboards;
 
 use App\Models\Equipment;
 use App\Models\Workorder;
+use App\Support\DashboardFilters;
 use Laravel\Nova\Dashboard;
 use App\Nova\Metrics\CurrentMonthPpm;
 use App\Nova\Metrics\CalibrationStatus;
@@ -21,12 +22,15 @@ class PPMDashboard extends Dashboard
 {
     public function cards()
     {
+        $filters = new DashboardFilters();
+        $siteId = $filters->effectiveSiteId();
+
         $statuses = ['New', 'In Process', 'Need Parts', 'Waiting Parts', 'Complete', 'Closed'];
         $counts = [];
         foreach ($statuses as $s) {
-            $counts[] = Workorder::where('type', 'PPM')
-                ->where('wo_date', '>=', now()->startOfMonth())
-                ->where('wo_status', $s)->count();
+            $q = Workorder::where('type', 'PPM')->where('wo_status', $s);
+            $filters->applyWorkorder($q);
+            $counts[] = $q->count();
         }
 
         $ppmByMonth = [];
@@ -34,7 +38,14 @@ class PPMDashboard extends Dashboard
         for ($i = 5; $i >= 0; $i--) {
             $start = now()->subMonths($i)->startOfMonth();
             $end = now()->subMonths($i)->endOfMonth();
-            $ppmByMonth[] = Workorder::where('type', 'PPM')->whereBetween('wo_date', [$start, $end])->count();
+            $q = Workorder::where('type', 'PPM')->whereBetween('wo_date', [$start, $end]);
+            if ($siteId) {
+                $q->where(function ($qq) use ($siteId) {
+                    $qq->where('site_id', $siteId)
+                       ->orWhereHas('equipment', fn($e) => $e->where('site_id', $siteId));
+                });
+            }
+            $ppmByMonth[] = $q->count();
             $monthLabels[] = now()->subMonths($i)->format('M Y');
         }
 
@@ -42,9 +53,16 @@ class PPMDashboard extends Dashboard
         for ($i = 5; $i >= 0; $i--) {
             $start = now()->subMonths($i)->startOfMonth();
             $end = now()->subMonths($i)->endOfMonth();
-            $closedByMonth[] = Workorder::where('type', 'PPM')
+            $q = Workorder::where('type', 'PPM')
                 ->where('wo_status', 'Closed')
-                ->whereBetween('wo_date', [$start, $end])->count();
+                ->whereBetween('wo_date', [$start, $end]);
+            if ($siteId) {
+                $q->where(function ($qq) use ($siteId) {
+                    $qq->where('site_id', $siteId)
+                       ->orWhereHas('equipment', fn($e) => $e->where('site_id', $siteId));
+                });
+            }
+            $closedByMonth[] = $q->count();
         }
 
         return [

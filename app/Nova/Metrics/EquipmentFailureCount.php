@@ -3,12 +3,14 @@
 namespace App\Nova\Metrics;
 
 use App\Models\Workorder;
+use App\Support\DashboardFilters;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Metrics\Value;
 
 class EquipmentFailureCount extends Value
 {
     public $refreshWhenActionRuns = true;
+
     public function name()
     {
         return __('Equipment Failures (This Month)');
@@ -16,11 +18,17 @@ class EquipmentFailureCount extends Value
 
     public function calculate(NovaRequest $request)
     {
-        $count = Workorder::where('type', 'Corrective')
-            ->whereMonth('wo_date', now()->month)
-            ->whereYear('wo_date', now()->year)
-            ->distinct('equipment_id')
-            ->count('equipment_id');
+        $filters = new DashboardFilters($request);
+        $q = Workorder::where('type', 'Corrective');
+
+        if ($filters->hasDateRange()) {
+            $filters->applyWorkorder($q);
+        } else {
+            $q->whereMonth('wo_date', now()->month)->whereYear('wo_date', now()->year);
+            $filters->applyWorkorder($q);
+        }
+
+        $count = $q->distinct('equipment_id')->count('equipment_id');
 
         return $this->result($count)->allowZeroResult();
     }
@@ -32,7 +40,6 @@ class EquipmentFailureCount extends Value
 
     public function cacheFor()
     {
-        return now()->addMinute();
     }
 
     public function uriKey()

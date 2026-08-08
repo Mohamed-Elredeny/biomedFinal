@@ -67,13 +67,24 @@ class WorkorderExport extends DownloadExcel implements WithMapping, WithHeadings
     {
         $user = $request->user();
         return $user->hasRole('admin') || $user->hasRole('superadmin') ||
-               $user->hasRole('manager') || $user->hasRole('engineer_manager');
+               $user->hasRole('engineer_manager');
     }
 
     public function authorizedToRun(\Illuminate\Http\Request $request, $model)
     {
         $user = $request->user();
-        return $user->hasRole('admin') || $user->hasRole('superadmin') ||
-               $user->hasRole('manager') || $user->hasRole('engineer_manager');
+        if (!($user->hasRole('admin') || $user->hasRole('superadmin') || $user->hasRole('engineer_manager'))) {
+            return false;
+        }
+
+        // Engineer Manager must Confirm/Reject the escalated workorder before any other action.
+        if ($user->hasRole('engineer_manager')
+            && $model
+            && $model->wo_status === 'Escalated to Engineer Manager'
+            && $model->confirmed_by_engineer_manager_at === null) {
+            return false;
+        }
+
+        return true;
     }
 }

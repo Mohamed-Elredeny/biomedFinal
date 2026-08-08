@@ -6,6 +6,7 @@ use Laravel\Nova\Fields\ID;
 use Illuminate\Http\Request;
 use Laravel\Nova\Fields\Text;
 use Laravel\Nova\Fields\HasMany;
+use Laravel\Nova\Fields\BelongsTo;
 use App\Nova\Actions\DownloadPdf;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Maatwebsite\LaravelNovaExcel\Actions\DownloadExcel;
@@ -99,6 +100,28 @@ class Site extends Resource
         'name_en', 'name_ar',
     ];
 
+    // Editing region (site) data is restricted to the administration (#10).
+    public static function authorizedToCreate(Request $request)
+    {
+        return self::isAdmin($request);
+    }
+
+    public function authorizedToUpdate(Request $request)
+    {
+        return self::isAdmin($request);
+    }
+
+    public function authorizedToDelete(Request $request)
+    {
+        return self::isAdmin($request);
+    }
+
+    protected static function isAdmin(Request $request): bool
+    {
+        $u = $request->user();
+        return $u && ($u->hasRole('admin') || $u->hasRole('superadmin'));
+    }
+
     /**
      * Get the fields displayed by the resource.
      *
@@ -142,6 +165,12 @@ class Site extends Resource
             Text::make(__('Email'),'email')
             // ->rules('required', 'email')
                 ->placeholder('Email'),
+
+            // Per-region backup engineer (#10) — covers when the region's
+            // engineer is on leave/absent.
+            BelongsTo::make(__('Backup Engineer'), 'backupEngineer', Engineer::class)
+                ->nullable()
+                ->help(__('Engineer who covers this region when its engineer is on leave or absent.')),
 
             // HasMany::make('Buildings', 'buildings'),
 

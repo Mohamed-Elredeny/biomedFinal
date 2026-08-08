@@ -9,13 +9,12 @@ use Laravel\Nova\Actions\Action;
 use Laravel\Nova\Fields\ActionFields;
 use Laravel\Nova\Fields\Boolean;
 use Laravel\Nova\Fields\Heading;
-use Laravel\Nova\Fields\Select;
 use Laravel\Nova\Fields\Textarea;
 use Laravel\Nova\Http\Requests\NovaRequest;
 
 /**
- * V1-029 / V2-003/V2-009: Approve or reject a work order.
- * Enforced approval chain — nobody can work before the previous step completes.
+ * Approve a work order (manager / admin / superadmin).
+ * Reject is a separate action — RejectWorkorder.
  *
  * Flow (all types: Corrective, PPM, Services, Supply):
  * User → Manager → Zone Engineer → Engineer Manager (only after escalation)
@@ -27,127 +26,90 @@ class ApproveWorkorder extends Action
 
     public function name()
     {
-        return __('Approve / Reject');
+        return __('Approve');
     }
 
     public function handle(ActionFields $fields, Collection $models)
     {
         $user = auth()->user();
-        $decision = $fields->decision;
         $notes = $fields->notes;
 
         foreach ($models as $workorder) {
-            if ($decision === 'approve') {
-                // Require electronic signature for approval
-                if (!$fields->electronic_signature) {
-                    $msg = app()->getLocale() === 'ar'
-                        ? 'يجب الموافقة على التوقيع الإلكتروني أولاً'
-                        : 'Electronic signature is required to approve';
-                    return Action::danger($msg);
+            if (!$fields->electronic_signature) {
+                $msg = app()->getLocale() === 'ar'
+                    ? 'يجب الموافقة على التوقيع الإلكتروني أولاً'
+                    : 'Electronic signature is required to approve';
+                return Action::danger($msg);
+            }
+
+            if ($user->hasRole('manager')) {
+                if ($workorder->approval_status !== 'Pending') {
+                    return Action::danger(__('This workorder has already been approved by a manager.'));
                 }
-                if ($user->hasRole('manager')) {
-                    if ($workorder->approval_status !== 'Pending') {
-                        return Action::danger(__('This workorder has already been approved by a manager.'));
-                    }
-                    $workorder->approval_status = 'Manager Approved';
+                $workorder->approval_status = 'Manager Approved';
+                $workorder->approved_by_manager = $user->id;
+                $workorder->approved_at_manager = now();
+
+                // Regions -> zone engineer. Central Lab -> كبير المهندسين.
+                \App\Support\WorkorderRouting::assignAfterManagerApproval($workorder, $user);
+            } elseif ($user->hasRole('engineer_manager')) {
+                if (!$user->canApproveWorkorderType($workorder->type)) {
+                    return Action::danger(__('You are not authorized to approve this workorder type.'));
+                }
+                if (!$workorder->approved_at_manager) {
+                    return Action::danger(__('Manager must approve first before Engineer Manager can approve.'));
+                }
+                return Action::danger(__('This workorder type does not require Engineer Manager approval via this action.'));
+            } elseif ($user->hasRole('admin') || $user->hasRole('superadmin') || $user->hasRole('admin_sector') || $user->hasRole('admin_site')) {
+                $isAdminOverride = $workorder->type !== 'Corrective';
+
+                if (!$isAdminOverride && !$workorder->approved_at_manager) {
+                    return Action::danger(__('Manager must approve first.'));
+                }
+
+                // Admin override on non-Corrective: act as manager too if not yet approved.
+                if (!$workorder->approved_at_manager) {
                     $workorder->approved_by_manager = $user->id;
                     $workorder->approved_at_manager = now();
 
-                    if (!$workorder->engineer_id) {
-                        if ($workorder->equipment_id) {
-                            $workorder->engineer_id = $workorder->equipment->engineer_id ?? null;
-                        }
+                    \App\Support\WorkorderRouting::assignAfterManagerApproval($workorder, $user);
+                }
 
-                        if (!$workorder->engineer_id && $workorder->type === 'Supply') {
-                            $creatorSiteId = $workorder->user?->site_id;
-                            if ($creatorSiteId) {
-                                $siteEngineer = \App\Models\Engineer::where('eng_status', true)
-                                    ->whereHas('user', fn($q) => $q->where('site_id', $creatorSiteId))
-                                    ->first();
-                                $workorder->engineer_id = $siteEngineer?->id;
-                            }
-                        }
+                $workorder->approval_status = 'Admin Approved';
+                $workorder->approved_by_admin = $user->id;
+                $workorder->approved_at_admin = now();
 
-                        if ($workorder->engineer_id) {
-                            $workorder->assigned_to_engineer_at = now();
-                            $workorder->wo_status = 'Awaiting Confirmation';
-                        }
-                    }
-                } elseif ($user->hasRole('engineer_manager')) {
-                    if (!$user->canApproveWorkorderType($workorder->type)) {
-                        return Action::danger(__('You are not authorized to approve this workorder type.'));
-                    }
-                    if (!$workorder->approved_at_manager) {
-                        return Action::danger(__('Manager must approve first before Engineer Manager can approve.'));
-                    }
-                    return Action::danger(__('This workorder type does not require Engineer Manager approval via this action.'));
-                } elseif ($user->hasRole('admin') || $user->hasRole('superadmin') || $user->hasRole('admin_sector') || $user->hasRole('admin_site')) {
-                    if (!$workorder->approved_at_manager) {
-                        return Action::danger(__('Manager must approve first.'));
-                    }
-                    $workorder->approval_status = 'Admin Approved';
-                    $workorder->approved_by_admin = $user->id;
-                    $workorder->approved_at_admin = now();
+                if ($workorder->type === 'Supply' && $workorder->supply_id && $workorder->supply_qty) {
+                    $takeNo = 'TS-' . (\App\Models\Takesupply::count() + 1);
+                    $takesupply = \App\Models\Takesupply::create([
+                        'take_no' => $takeNo,
+                        'take_date' => now(),
+                        'workorder_id' => $workorder->id,
+                        'created_by' => $user->id,
+                    ]);
 
-                    if ($workorder->type === 'Supply' && $workorder->supply_id && $workorder->supply_qty) {
-                        $takeNo = 'TS-' . (\App\Models\Takesupply::count() + 1);
-                        $takesupply = \App\Models\Takesupply::create([
-                            'take_no' => $takeNo,
-                            'take_date' => now(),
+                    $supply = \App\Models\Supply::find($workorder->supply_id);
+                    if ($supply) {
+                        $takesupply->supplies()->attach($supply->id, [
+                            'taken_qty' => $workorder->supply_qty,
+                            'taken_price' => $supply->price ?? 0,
                             'workorder_id' => $workorder->id,
-                            'created_by' => $user->id,
+                            'equipment_id' => $workorder->equipment_id,
                         ]);
-
-                        $supply = \App\Models\Supply::find($workorder->supply_id);
-                        if ($supply) {
-                            $takesupply->supplies()->attach($supply->id, [
-                                'taken_qty' => $workorder->supply_qty,
-                                'taken_price' => $supply->price ?? 0,
-                                'workorder_id' => $workorder->id,
-                                'equipment_id' => $workorder->equipment_id,
-                            ]);
-                            $supply->decrement('qty', $workorder->supply_qty);
-                        }
+                        $supply->decrement('qty', $workorder->supply_qty);
                     }
-                }
-            } elseif ($decision === 'reject') {
-                $workorder->approval_status = 'Rejected';
-                $workorder->hold_reason = $notes;
-                $workorder->wo_status = 'Closed';
-                $workorder->closed_at = now();
-
-                if ($user->hasRole('manager')) {
-                    $workorder->approved_by_manager = $user->id;
-                    $workorder->approved_at_manager = now();
-                } elseif ($user->hasRole('engineer_manager')) {
-                    $workorder->approved_by_engineer_manager = $user->id;
-                    $workorder->approved_at_engineer_manager = now();
-                } elseif ($user->hasRole('admin') || $user->hasRole('superadmin') || $user->hasRole('admin_sector') || $user->hasRole('admin_site')) {
-                    $workorder->approved_by_admin = $user->id;
-                    $workorder->approved_at_admin = now();
                 }
             }
 
             $workorder->save();
         }
 
-        $msg = ($decision === 'reject')
-            ? __('Work order(s) rejected and closed.')
-            : __('Work order(s) approved successfully.');
-
-        return Action::message($msg);
+        return Action::message(__('Work order(s) approved successfully.'));
     }
 
     public function fields(NovaRequest $request)
     {
         return [
-            Select::make(__('Decision'), 'decision')
-                ->options([
-                    'approve' => __('Approve'),
-                    'reject' => __('Reject'),
-                ])
-                ->rules('required'),
-
             Heading::make(
                 (function () {
                     $isAr = app()->getLocale() === 'ar';
@@ -179,16 +141,13 @@ class ApproveWorkorder extends Action
                 })
                 ->withMeta(['value' => false]),
 
-            Textarea::make(__('Reason / Notes'), 'notes')
-                ->nullable()
-                ->help(__('Required when rejecting — manager will see this reason')),
+            Textarea::make(__('Notes'), 'notes')->nullable(),
         ];
     }
 
     public function authorizedToSee(\Illuminate\Http\Request $request)
     {
         $user = $request->user();
-        // Only managers and admins can approve/reject
         return $user->hasRole('manager') || $user->hasRole('admin') || $user->hasRole('superadmin');
     }
 
@@ -198,7 +157,15 @@ class ApproveWorkorder extends Action
             return false;
         }
 
-        // Only show when WO is New and pending approval
+        // Inside the Central Lab a manager approves for their own section(s)
+        // only — the index query already hides the rest, this stops a
+        // hand-crafted request from getting past it.
+        if ($sections = $request->user()->labSections()) {
+            if (! in_array($model->labSection(), $sections, true)) {
+                return false;
+            }
+        }
+
         if ($model->wo_status !== 'New') {
             return false;
         }

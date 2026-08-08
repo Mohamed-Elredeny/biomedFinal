@@ -384,8 +384,25 @@ class SupplyWorkorder extends Resource
     {
         $query = $query->where('type', 'Supply');
 
+        // Dashboard card drill-down (quick_status + zone/date), no-op when absent.
+        \App\Support\DashboardFilters::applyDrilldown($query, $request);
+
         $user = $request->user();
+
+        // An admin can deny this work-order type to ANY account, not just to
+        // كبير المهندسين (Users → Actions → «إدارة الصلاحيات»). Unconfigured
+        // accounts are unrestricted, so this is a no-op for almost everyone.
+        if (! $user->canViewWorkorderType('Supply')) {
+            return $query->whereRaw('0 = 1');
+        }
+
         $role = $user->roles()->first() ? $user->roles()->first()->name : 'user';
+
+        // Central-Lab section users only handle the lab's supply types
+        // (gas / ink / مستهلكات / أخرى).
+        if ($user->isCentralLabSpecialist()) {
+            $query = $query->whereIn('supply_type', \App\Models\User::CENTRAL_LAB_SUPPLY_TYPES);
+        }
 
         switch ($role) {
             case 'superadmin':
@@ -401,15 +418,15 @@ class SupplyWorkorder extends Resource
                 }
                 return $query->whereRaw('0 = 1');
             case 'engineer_manager':
-                // Engineer Manager - sees ALL sites but only allowed WO types
-                if (!$user->canViewWorkorderType('Supply')) {
-                    return $query->whereRaw('0 = 1');
-                }
-                // Filter by allowed supply sub-types
+                // Filter by allowed supply sub-types. Applied whenever the list
+                // is narrower than what this person's site offers — the old
+                // `count < 3` shortcut silently let «أخرى» through, because it
+                // was never one of the three the screen could tick.
                 $allowedSubtypes = $user->getAllowedSupplySubtypes();
-                if (count($allowedSubtypes) < 3) {
+                if (array_diff($user->allowedSupplyTypes(), $allowedSubtypes)) {
                     $query = $query->whereIn('supply_type', $allowedSubtypes);
                 }
+
                 // Filter ink workorders by allowed ink types (device/office)
                 if (in_array('ink', $allowedSubtypes)) {
                     $allowedInkTypes = $user->getAllowedInkTypes();
@@ -420,7 +437,9 @@ class SupplyWorkorder extends Resource
                         });
                     }
                 }
-                break;
+
+                // Sees every zone unless an admin narrowed them to some.
+                return $query->inZonesOf($user)->inSectionOf($user);
             case 'user':
                 [$hUserIds, ] = static::getHandoverIds($user);
                 return $query->where(function ($q) use ($user, $hUserIds) {
@@ -431,16 +450,19 @@ class SupplyWorkorder extends Resource
                 });
             case 'manager':
                 [$hUserIds, ] = static::getHandoverIds($user);
-                if ($site = $user->site) {
-                    $siteId = $site->id;
+                // Own zone, plus any extra zones an admin granted (user_zones).
+                $siteIds = $user->allowedSiteIds() ?: ($user->site ? [$user->site->id] : []);
+                if ($siteIds) {
                     $userId = $user->id;
-                    return $query->where(function ($q) use ($userId, $siteId, $hUserIds) {
+                    return $query->where(function ($q) use ($userId, $siteIds, $hUserIds) {
                         $q->where('user_id', $userId)
-                            ->orWhereHas('user', fn($u) => $u->where('site_id', $siteId));
+                            ->orWhereHas('user', fn($u) => $u->whereIn('site_id', $siteIds));
                         if ($hUserIds->isNotEmpty()) {
                             $q->orWhereIn('user_id', $hUserIds);
                         }
-                    });
+                    })
+                        // Inside the Central Lab the chain runs per section, not per site.
+                        ->inSectionOf($user);
                 }
                 return $query->where(function ($q) use ($user, $hUserIds) {
                     $q->where('user_id', $user->id);
@@ -464,9 +486,10 @@ class SupplyWorkorder extends Resource
         return '/resources/' . static::uriKey();
     }
 
+    /** Supply requests are raised by the requesting side only (never engineers). */
     public static function authorizedToCreate(Request $request)
     {
-        return true;
+        return (bool) $request->user()?->canCreateWorkorderRequest();
     }
 
     private function isAdmin($request)
@@ -551,6 +574,7 @@ class SupplyWorkorder extends Resource
             ? ($wo->equipment?->code ?? '-')
             : ($wo->beneficiary_name ?? '-'),
             'consumable' => $wo->consumable_type ?? '-',
+            'other' => $wo->getOtherItemsDisplay(),
             default => $wo->supply?->name_en ?? '-',
         };
     }
@@ -560,13 +584,17 @@ class SupplyWorkorder extends Resource
         $user = auth()->user();
         $userSiteName = $user && $user->site ? $user->site->name_en : '';
 
-        // Get real equipment for gas selection, filtered by user's access
-        $eqQuery = \App\Models\Equipment::query();
-        if ($user && !$user->hasRole('admin') && !$user->hasRole('superadmin')) {
-            if ($user->site) {
-                $eqQuery->where('site_id', $user->site->id);
-            }
-        }
+        // Whose scope the pickers follow. On a saved order that is the
+        // REQUESTER, never the person who opened the screen: an admin and an
+        // engineer manager editing the same order have to be offered the same
+        // devices and the same consumables. While the form is still being
+        // created there is no requester yet, so the viewer stands in.
+        $scopeUser = $this->resource && $this->resource->exists && $this->resource->user
+            ? $this->resource->user
+            : $user;
+
+        // Devices offered for gas / consumables — see Equipment::scopeForWorkorderOf().
+        $eqQuery = \App\Models\Equipment::query()->forWorkorderOf($this->resource, $user);
         $equipmentList = $eqQuery->with('equipname:id,name_en')->orderBy('code')->get()
             ->map(fn($eq) => [
                 'id' => $eq->id,
@@ -580,6 +608,7 @@ class SupplyWorkorder extends Resource
         $existingGas = '';
         $existingInk = '';
         $existingConsumable = '';
+        $existingOther = '';
         if ($wo && $wo->exists) {
             if (!empty($wo->gas_items) && is_array($wo->gas_items)) {
                 $existingGas = htmlspecialchars(json_encode($wo->gas_items), ENT_QUOTES, 'UTF-8');
@@ -590,16 +619,29 @@ class SupplyWorkorder extends Resource
             if (!empty($wo->consumable_items) && is_array($wo->consumable_items)) {
                 $existingConsumable = htmlspecialchars(json_encode($wo->consumable_items), ENT_QUOTES, 'UTF-8');
             }
+            if (!empty($wo->other_items) && is_array($wo->other_items)) {
+                $existingOther = htmlspecialchars(json_encode($wo->other_items), ENT_QUOTES, 'UTF-8');
+            }
         }
 
         $html = '';
         $html .= '<input type="hidden" id="gas_items_json_field" name="gas_items_json" value="' . $existingGas . '">';
         $html .= '<input type="hidden" id="ink_printers_json_field" name="ink_printers_json" value="' . $existingInk . '">';
         $html .= '<input type="hidden" id="consumable_items_json_field" name="consumable_items_json" value="' . $existingConsumable . '">';
+        $html .= '<input type="hidden" id="other_items_json_field" name="other_items_json" value="' . $existingOther . '">';
         $html .= '<input type="hidden" id="gas_user_region" value="' . e($userSiteName) . '">';
+        // Central-Lab sections (chemistry | toxicology | …), empty for everyone
+        // else. gas-items.js narrows the consumables instrument list to them — a
+        // chemistry requester should not be ordering capillary arrays for DNA.
+        // Taken from $scopeUser so an admin amending a chemistry request is held
+        // to chemistry's list too. A JSON list, not one value: an admin can
+        // grant someone several sections.
+        $html .= '<input type="hidden" id="lab_sections" value="'
+            . htmlspecialchars(json_encode($scopeUser?->labSections() ?? []), ENT_QUOTES, 'UTF-8') . '">';
         $html .= '<div id="gas-items-dynamic-container" style="display:none;" data-equipment="' . $equipmentJson . '"></div>';
         $html .= '<div id="ink-printers-container" style="display:none;"></div>';
         $html .= '<div id="consumable-items-container" style="display:none;"></div>';
+        $html .= '<div id="other-items-container" style="display:none;"></div>';
 
         return $html;
     }
@@ -626,13 +668,16 @@ class SupplyWorkorder extends Resource
         $typeColors = [
             'equipment' => ['#f59e0b', '#451a03'], 'gas' => ['#fbbf24', '#78350f'],
             'ink' => ['#10b981', '#064e3b'], 'consumable' => ['#f59e0b', '#78350f'],
+            'other' => ['#60a5fa', '#1e3a8a'],
         ];
         $typeIcons = [
             'equipment' => '&#9881;', 'gas' => '&#9737;', 'ink' => '&#9998;', 'consumable' => '&#9733;',
+            'other' => '&#128230;',
         ];
         $typeSectionTitles = [
             'equipment' => __('Equipment Details'), 'gas' => __('Gas Details'),
             'ink' => __('Ink Details'), 'consumable' => __('Consumable Details'),
+            'other' => __('Other Items'),
         ];
 
         $sC = $statusColors[$info['status']] ?? ['#71717a', '#27272a'];
@@ -729,6 +774,13 @@ CSS;
             case 'consumable':
                 $html .= '</div>'; // close grid, consumable uses a table
                 $html .= $this->renderConsumableTable($wo);
+                $html .= '<div class="wos-grid">';
+                $html .= $this->cell(__('Total Quantity'), $info['supply_qty']);
+                break;
+
+            case 'other':
+                $html .= '</div>'; // close grid, other uses a table
+                $html .= $this->renderOtherTable($wo);
                 $html .= '<div class="wos-grid">';
                 $html .= $this->cell(__('Total Quantity'), $info['supply_qty']);
                 break;
@@ -853,6 +905,23 @@ CSS;
         return $html;
     }
 
+    private function renderOtherTable($wo): string
+    {
+        if (empty($wo->other_items) || !is_array($wo->other_items)) {
+            return '<div class="wos-grid">' . $this->cell(__('Quantity'), $wo->supply_qty ?? '-') . '</div>';
+        }
+
+        $html = '<table class="wos-gas-tbl">';
+        $html .= '<thead><tr><th>#</th><th>' . __('Item') . '</th><th>' . __('Quantity') . '</th></tr></thead>';
+        $html .= '<tbody>';
+        $row = 1;
+        foreach ($wo->other_items as $item) {
+            $html .= '<tr><td>' . $row++ . '</td><td>' . e($item['name'] ?? '-') . '</td><td>' . e($item['quantity'] ?? 0) . '</td></tr>';
+        }
+        $html .= '</tbody></table>';
+        return $html;
+    }
+
     private function renderInkPrintersTable($wo): string
     {
         if (empty($wo->ink_printers) || !is_array($wo->ink_printers)) {
@@ -948,21 +1017,11 @@ CSS;
             return $this->renderTimelineTable($stages);
         }
 
-        $eAssigned = (bool) $wo->engineer_id;
-        $assignedByName = $wo->assignedToEngineerBy->name ?? ($wo->engineer->name_en ?? '-');
-        $stages[] = $this->makeStage(__('Engineer Assignment'), $eAssigned, $eAssigned ? __('Assigned') : '-', $assignedByName, $wo->assigned_to_engineer_at);
+        foreach ($this->buildEngineerStages($wo) as $engineerStage) {
+            $stages[] = $engineerStage;
+        }
 
-        $awaitingConfirm = $wo->wo_status === 'Awaiting Confirmation';
-        $confirmed = (bool) $wo->confirmed_by_engineer_at;
-        $confirmedByName = $wo->confirmedByEngineer->name ?? ($wo->engineer->name_en ?? '-');
-        $stages[] = $this->makeStage(__('Engineer Confirmation'), $confirmed, $confirmed ? __('Confirmed') : ($awaitingConfirm ? __('Pending') : '-'), $confirmedByName, $wo->confirmed_by_engineer_at);
-
-        $zResolved = (bool) $wo->zone_engineer_resolved_at;
-        $escalated = (bool) $wo->escalated_to_central_at;
-        $zoneByName = $zResolved
-            ? ($wo->zoneEngineerResolvedBy->name ?? ($wo->engineer->name_en ?? '-'))
-            : ($escalated ? ($wo->escalatedToCentralBy->name ?? ($wo->engineer->name_en ?? '-')) : ($wo->engineer->name_en ?? '-'));
-        $stages[] = $this->makeStage(__('Zone Engineer'), $zResolved || $escalated, $zResolved ? __('Resolved') : ($escalated ? __('Escalated') : '-'), $zoneByName, $zResolved ? $wo->zone_engineer_resolved_at : ($escalated ? $wo->escalated_to_central_at : null));
+        $escalated = $this->engineerManagerInvolved($wo);
 
         if ($escalated || in_array($wo->wo_status, ['Escalated to Engineer Manager', 'Engineer Manager Resolved'])) {
             $emConfirmed = (bool) $wo->confirmed_by_engineer_manager_at;
@@ -1006,11 +1065,13 @@ CSS;
                         'gas' => 'warning',
                         'ink' => 'success',
                         'consumable' => 'danger',
+                        'other' => 'info',
                     ])->labels([
                         'equipment' => __('Equipment'),
                         'gas' => __('Gas'),
                         'ink' => __('Ink'),
                         'consumable' => __('Consumable'),
+                        'other' => __('Other'),
                     ])->onlyOnIndex()->sortable()->filterable(),
 
             Text::make(__('Item'), function () {
@@ -1092,18 +1153,39 @@ CSS;
                 ->hideFromIndex()
                 ->hideFromDetail(),
 
-            // Supply Type Selector
+            // Supply Type Selector — narrowed by User::allowedSupplyTypes():
+            // gas + ink everywhere, «مستهلكات» in the regions, «أخرى» only
+            // inside the Central Lab (for any of its specialties).
             Select::make(__('Select Supply Type *'), 'supply_type')
-                ->options([
-                    '' => __('--- Select Type ---'),
-                    'gas' => __('1. Gas - غازات'),
-                    'ink' => __('2. Ink - أحبار'),
-                    'consumable' => __('3. Consumable - مستهلكات'),
-                ])
+                ->options(function () use ($request) {
+                    $labels = [
+                        'gas'        => __('1. Gas - غازات'),
+                        'ink'        => __('2. Ink - أحبار'),
+                        'consumable' => __('3. Consumable - مستهلكات'),
+                        'other'      => __('4. Other - أخرى'),
+                    ];
+
+                    $allowed = $request->user()?->allowedSupplyTypes() ?? \App\Models\User::REGION_SUPPLY_TYPES;
+
+                    return ['' => __('--- Select Type ---')] + array_intersect_key($labels, array_flip($allowed));
+                })
                 ->hideFromIndex()
                 ->hideFromDetail()
                 ->readonly(function (NovaRequest $request) {
                     return $request->isUpdateOrUpdateAttachedRequest();
+                })
+                // Server-side counterpart to the narrowed option list above.
+                // Creation only — the field is readonly on update, and legacy
+                // rows carry retired types (e.g. `equipment`) that must not
+                // start failing validation on an unrelated edit.
+                ->rules(function (NovaRequest $novaRequest) {
+                    if ($novaRequest->isUpdateOrUpdateAttachedRequest()) {
+                        return [];
+                    }
+
+                    $allowed = $novaRequest->user()?->allowedSupplyTypes() ?? \App\Models\User::REGION_SUPPLY_TYPES;
+
+                    return ['nullable', 'in:' . implode(',', $allowed)];
                 })
                 ->withMeta(['placeholder' => __('اختر نوع التوريد / Choose supply type...')])
                 ->fillUsing(function ($request, $model, $attribute) {
@@ -1147,14 +1229,11 @@ CSS;
             // Equipment — shown only for ink + device (Select with all items visible + search)
             Select::make(__('Equipment'), 'equipment_id')
                 ->options(function () {
-                    $user = auth()->user();
-                    $query = \App\Models\Equipment::query();
-                    if ($user && !$user->hasRole('admin') && !$user->hasRole('superadmin')) {
-                        if ($user->site) {
-                            $query->where('site_id', $user->site->id);
-                        }
-                    }
-                    return $query->with('equipname:id,name_en')->orderBy('code')->get()
+                    // Scoped to the request, not the viewer — same rule as the
+                    // gas picker. See Equipment::scopeForWorkorderOf().
+                    return \App\Models\Equipment::query()
+                        ->forWorkorderOf($this->resource, auth()->user())
+                        ->with('equipname:id,name_en')->orderBy('code')->get()
                         ->mapWithKeys(fn($eq) => [
                             $eq->id => $eq->code . ' - ' . ($eq->equipname?->name_en ?? ''),
                         ])->toArray();

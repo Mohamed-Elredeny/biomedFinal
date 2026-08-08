@@ -35,6 +35,7 @@ class EscalateToEngineerManager extends Action
                 'wo_status' => 'Escalated to Engineer Manager',
                 'engineer_comment' => $fields->engineer_comment,
                 'escalated_to_central_at' => now(),
+                'escalated_to_central_by_id' => auth()->id(),
             ]);
         }
 
@@ -53,12 +54,22 @@ class EscalateToEngineerManager extends Action
 
     public function authorizedToSee(\Illuminate\Http\Request $request)
     {
-        return $request->user()->hasRole('engineer');
+        $user = $request->user();
+        return $user->hasRole('engineer')
+            || $user->hasRole('admin')
+            || $user->hasRole('superadmin');
     }
 
     public function authorizedToRun(\Illuminate\Http\Request $request, $model)
     {
-        if (!$request->user()->hasRole('engineer')) {
+        $user = $request->user();
+
+        $isEngineer = $user->hasRole('engineer');
+        // Admin override on non-Corrective types so the request never gets stuck.
+        $isAdminOverride = ($user->hasRole('admin') || $user->hasRole('superadmin'))
+            && in_array($model->type, ['Supply', 'Services', 'PPM']);
+
+        if (!$isEngineer && !$isAdminOverride) {
             return false;
         }
 

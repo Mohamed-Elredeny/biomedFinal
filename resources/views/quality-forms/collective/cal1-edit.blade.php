@@ -4,8 +4,8 @@
 <head>
     <meta charset="utf-8">
     <title>تعديل نموذج حصر الأجهزة (1027/1) — {{ $form->form_no }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="/js/tailwind-play-3.4.17.js"></script>
+    <link href="/fonts/cairo/cairo.css" rel="stylesheet">
     <style>body { font-family: 'Cairo', 'Segoe UI', sans-serif; }</style>
 </head>
 

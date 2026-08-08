@@ -3,7 +3,15 @@
    <strong><a href="#" style="text-decoration:none">MOI – Forensic Laboratory Maintenance</a></strong>
 </div>
 
+<script>
+    window.__APP_USER_ROLES__ = @json(auth()->user()?->roles?->pluck('name')?->all() ?? []);
+
+    /* checkbox fix is pure CSS now — see <style> above */
+</script>
+
 <style>
+/* checkbox fix moved to /css/nova-custom.css (loads on login page too) */
+
 /*
  * Nova Card.vue = <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-lg shadow isolate">
  * Inside grid  = <div class="grid md:grid-cols-12 gap-6">

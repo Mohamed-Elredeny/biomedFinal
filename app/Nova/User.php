@@ -3,7 +3,7 @@
 namespace App\Nova;
 
 use App\Nova\Actions\ImportUsers;
-use App\Nova\Actions\ManageWorkorderTypes;
+use App\Nova\Actions\ManageUserAccess;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules;
 use Laravel\Nova\Fields\BelongsTo;
@@ -97,6 +97,58 @@ class User extends Resource
                 ->creationRules('unique:users,email')
                 ->updateRules('unique:users,email,{{resourceId}}'),
 
+            // Optional contact mobile — for users and engineers alike.
+            Text::make(__('Mobile'), 'mobile')
+                ->sortable()
+                ->rules('nullable', 'max:30'),
+
+            // Central-Lab specialty / section (optional).
+            // The first five map to a Central-Lab section (see
+            // User::SPECIALTY_LAB_SECTION): a user carrying one of them, at the
+            // Central Lab site, is confined to that section's devices. The rest
+            // are support departments and carry no device restriction.
+            Select::make(__('Specialty'), 'specialty')
+                ->options([
+                    'الكيمياء الجنائية'          => 'الكيمياء الجنائية / Forensic Chemistry',
+                    'السموم والمخدرات'           => 'السموم والمخدرات / Toxicology & Narcotics',
+                    'الفحوص الوراثية'            => 'الفحوص الوراثية / DNA Case Work',
+                    'قواعد المعلومات الوراثية'   => 'قواعد المعلومات الوراثية / DNA Data Base',
+                    'التسلسل الجيني'             => 'التسلسل الجيني / NGS',
+                    'الطب الشرعي'                => 'الطب الشرعي / Forensic Medicine',
+                    'الشؤون الإدارية'            => 'الشؤون الإدارية / Administrative Affairs',
+                    'الجودة الشاملة'             => 'الجودة الشاملة / Total Quality',
+                    'مكتب المدير'                => 'مكتب المدير / Director Office',
+                    'الإسناد الفني'              => 'الإسناد الفني / Technical Support',
+                ])
+                ->displayUsingLabels()
+                ->nullable()
+                // Required for Central-Lab accounts: the section is what scopes
+                // a person to their own devices AND routes the approval chain
+                // (Workorder::scopeInSectionOf). An account left blank there
+                // silently sees and approves the whole lab.
+                ->rules(function (NovaRequest $request) {
+                    $site = $request->input('site') ?? $request->input('site_id');
+
+                    if ((int) $site !== \App\Models\Site::CENTRAL_LAB_SITE_ID) {
+                        return ['nullable'];
+                    }
+
+                    // كبير المهندسين and the lab's engineers cover every section
+                    // on purpose, so they stay unscoped — only the requesting
+                    // side (user / manager) has to name one.
+                    if ($id = $request->resourceId) {
+                        $existing = \App\Models\User::find($id);
+                        if ($existing && ($existing->hasRole('engineer_manager') || $existing->hasRole('engineer'))) {
+                            return ['nullable'];
+                        }
+                    }
+
+                    return ['required'];
+                })
+                ->sortable()
+                ->filterable()
+                ->help(__('أقسام المختبر المركزي الخمسة تُقيّد المستخدم بأجهزة قسمه فقط — إلزامي لمستخدمي ومديري المختبر المركزي')),
+
             Text::make(__('Roles'), function () {
                 return $this->resource->role_names ?: '-';
             })->onlyOnIndex(),
@@ -109,15 +161,20 @@ class User extends Resource
                 return $this->resource->department->name_en ?? '-';
             })->onlyOnIndex(),
 
+            // Drives the Nova `viewNova` gate — an Inactive user authenticates
+            // fine and is then rejected with a bare 403 by Nova's Authorize
+            // middleware, which reads as "login is broken". Kept ON the index
+            // (and filterable) so an admin can actually see who is locked out.
             Select::make(__('Status'), 'user_status')
                 ->options([
                     1 => __('Active'),
                     0 => __('Inactive'),
                 ])
+                ->displayUsingLabels()
                 ->default(1)
                 ->sortable()
                 ->filterable()
-                ->hideFromIndex(),
+                ->help(__('غير نشط = يسجل الدخول ثم تظهر له صفحة 403')),
 
             // ── FORM FIELDS ──
             Password::make(__('Password'), 'password')
@@ -132,16 +189,25 @@ class User extends Resource
                 ->hideFromIndex(),
 
             new Panel(__('Organization'), [
+                // Not searchable: the lists are small, so load every option up-front
+                // and let the admin just pick from the dropdown.
                 BelongsTo::make(__('Sector'), 'sector', Sector::class)
-                    ->nullable()->searchable()
+                    ->nullable()
+                    ->relatableQueryUsing(fn(NovaRequest $request, $query) => $query->orderBy('name_en'))
                     ->hideFromIndex(),
 
+                // The one site that every scope reads. For an engineer it is
+                // mirrored to their Region on the Engineers screen and back —
+                // see App\Models\User::boot() / Engineer::booted().
                 BelongsTo::make(__('Site'), 'site', Site::class)
-                    ->nullable()->searchable()
-                    ->hideFromIndex(),
+                    ->nullable()
+                    ->relatableQueryUsing(fn(NovaRequest $request, $query) => $query->orderBy('name_en'))
+                    ->hideFromIndex()
+                    ->help(__('الموقع الوحيد المعتمد — للمهندس يتزامن تلقائياً مع «المنطقة» في شاشة المهندسين')),
 
                 BelongsTo::make(__('Department'), 'department', Department::class)
-                    ->nullable()->searchable()
+                    ->nullable()
+                    ->relatableQueryUsing(fn(NovaRequest $request, $query) => $query->orderBy('name_en'))
                     ->hideFromIndex(),
             ]),
 
@@ -168,7 +234,7 @@ class User extends Resource
     public function actions(NovaRequest $request)
     {
         return [
-            (new ManageWorkorderTypes)
+            (new ManageUserAccess)
                 ->canSee(fn($request) => $request->user()->hasRole('admin') || $request->user()->hasRole('superadmin'))
                 ->canRun(fn($request) => $request->user()->hasRole('admin') || $request->user()->hasRole('superadmin')),
             (new ImportUsers),

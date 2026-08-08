@@ -19,26 +19,8 @@ class WorkorderQuickActionController extends Controller
             $workorder->approved_by_manager = $user->id;
             $workorder->approved_at_manager = now();
 
-            if (!$workorder->engineer_id) {
-                if ($workorder->equipment_id) {
-                    $workorder->engineer_id = $workorder->equipment->engineer_id ?? null;
-                }
-
-                if (!$workorder->engineer_id && $workorder->type === 'Supply') {
-                    $creatorSiteId = $workorder->user?->site_id;
-                    if ($creatorSiteId) {
-                        $siteEngineer = \App\Models\Engineer::where('eng_status', true)
-                            ->whereHas('user', fn($q) => $q->where('site_id', $creatorSiteId))
-                            ->first();
-                        $workorder->engineer_id = $siteEngineer?->id;
-                    }
-                }
-
-                if ($workorder->engineer_id) {
-                    $workorder->assigned_to_engineer_at = now();
-                    $workorder->wo_status = 'Awaiting Confirmation';
-                }
-            }
+            // Regions -> zone engineer. Central Lab -> كبير المهندسين.
+            \App\Support\WorkorderRouting::assignAfterManagerApproval($workorder, $user);
         } elseif ($user->hasRole('admin') || $user->hasRole('superadmin') || $user->hasRole('admin_sector') || $user->hasRole('admin_site')) {
             if (!$workorder->approved_at_manager) {
                 return response()->json(['error' => __('Manager must approve first.')], 422);

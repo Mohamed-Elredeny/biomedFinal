@@ -52,6 +52,14 @@ class PrintWorkorder extends Action
             ]);
         } else {
             // Corrective / PPM — original maintenance template
+            $model->load([
+                'subdepartment',
+                'department',
+                'equipment.site',
+                'equipment.subdepartment.department',
+                'equipment.department',
+            ]);
+
             $needparts = \App\Models\Needpart::where('workorder_id', $model->id)->get();
             $count = $needparts->count();
             $print = 5 - $count;
@@ -83,5 +91,19 @@ class PrintWorkorder extends Action
     public function fields(NovaRequest $request)
     {
         return [];
+    }
+
+    public function authorizedToRun(\Illuminate\Http\Request $request, $model)
+    {
+        $user = $request->user();
+
+        // Engineer Manager must Confirm/Reject the escalated workorder before any other action.
+        if ($user
+            && $user->hasRole('engineer_manager')
+            && $model->wo_status === 'Escalated to Engineer Manager'
+            && $model->confirmed_by_engineer_manager_at === null) {
+            return false;
+        }
+        return true;
     }
 }

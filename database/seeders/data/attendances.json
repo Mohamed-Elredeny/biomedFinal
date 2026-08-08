@@ -1,0 +1,93 @@
+[
+    {
+        "id": 1,
+        "date": "2026-02-19",
+        "engineer_id": 1,
+        "user_id": null,
+        "check_in": "03:19:00",
+        "check_out": "03:31:00",
+        "status": "Present",
+        "attchedpdf": null,
+        "note": null,
+        "created_at": "2026-02-19 03:19:28",
+        "updated_at": "2026-02-19 03:31:35"
+    },
+    {
+        "id": 2,
+        "date": "2026-02-19",
+        "engineer_id": 2,
+        "user_id": null,
+        "check_in": "09:20:00",
+        "check_out": "03:32:00",
+        "status": null,
+        "attchedpdf": null,
+        "note": null,
+        "created_at": "2026-02-19 03:20:46",
+        "updated_at": "2026-02-19 03:32:15"
+    },
+    {
+        "id": 3,
+        "date": "2026-02-19",
+        "engineer_id": 3,
+        "user_id": null,
+        "check_in": "05:12:00",
+        "check_out": "04:12:00",
+        "status": "Present",
+        "attchedpdf": null,
+        "note": null,
+        "created_at": "2026-02-19 04:12:12",
+        "updated_at": "2026-02-19 04:12:29"
+    },
+    {
+        "id": 4,
+        "date": "2026-03-08",
+        "engineer_id": 1,
+        "user_id": null,
+        "check_in": "07:36:00",
+        "check_out": "06:41:00",
+        "status": "Half Day",
+        "attchedpdf": null,
+        "note": "<div>test</div>",
+        "created_at": "2026-03-08 05:37:02",
+        "updated_at": "2026-03-08 06:42:41"
+    },
+    {
+        "id": 5,
+        "date": "2026-04-12",
+        "engineer_id": null,
+        "user_id": 22,
+        "check_in": "17:20:00",
+        "check_out": null,
+        "status": "Late",
+        "attchedpdf": null,
+        "note": null,
+        "created_at": "2026-04-12 17:20:06",
+        "updated_at": "2026-04-12 17:20:06"
+    },
+    {
+        "id": 6,
+        "date": "2026-04-16",
+        "engineer_id": null,
+        "user_id": 27,
+        "check_in": "12:34:00",
+        "check_out": "12:35:00",
+        "status": "Late",
+        "attchedpdf": null,
+        "note": null,
+        "created_at": "2026-04-16 12:34:54",
+        "updated_at": "2026-04-16 12:35:08"
+    },
+    {
+        "id": 7,
+        "date": "2026-04-16",
+        "engineer_id": null,
+        "user_id": 2,
+        "check_in": "17:38:00",
+        "check_out": "17:38:00",
+        "status": "Late",
+        "attchedpdf": null,
+        "note": null,
+        "created_at": "2026-04-16 17:38:10",
+        "updated_at": "2026-04-16 17:38:27"
+    }
+]

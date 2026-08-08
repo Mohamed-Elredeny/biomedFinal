@@ -38,7 +38,7 @@ class CheckIn extends Action
             $displayName = $user->name;
         }
 
-        $today = now()->format('Y-m-d');
+        $today = now(\App\Models\Attendance::TIMEZONE)->format('Y-m-d');
 
         // Check existing attendance
         $exists = \App\Models\Attendance::where('date', $today)
@@ -54,8 +54,8 @@ class CheckIn extends Action
             return Action::danger(__('There is attendance already for today'));
         }
 
-        $checkin = now()->format('H:i');
-        $status = ($checkin > \App\Models\Attendance::LATE_THRESHOLD) ? 'Late' : 'Present';
+        $checkin = now(\App\Models\Attendance::TIMEZONE)->format('H:i');
+        $status = \App\Models\Attendance::statusForCheckIn($checkin);
 
         \App\Models\Attendance::create([
             'engineer_id' => $engineer_id,

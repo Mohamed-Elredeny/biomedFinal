@@ -10,6 +10,137 @@ trait HasWorkflowTimeline
     }
 
     /**
+     * Did this work order go straight from the manager to كبير المهندسين,
+     * skipping the zone-engineer layer? (Central Laboratory requests do.)
+     *
+     * See App\Support\WorkorderRouting.
+     */
+    protected function routedStraightToEngineerManager($wo): bool
+    {
+        return (bool) $wo->assigned_to_engineer_manager_at;
+    }
+
+    /** Is كبير المهندسين involved at all — by escalation OR by direct routing? */
+    protected function engineerManagerInvolved($wo): bool
+    {
+        return (bool) $wo->escalated_to_central_at || $this->routedStraightToEngineerManager($wo);
+    }
+
+    /**
+     * The stages that sit between manager approval and كبير المهندسين.
+     *
+     * The regions get the usual three: assignment → confirmation → zone
+     * engineer. A Central-Lab request never had a zone engineer, so three
+     * permanently blank rows would read as "stalled" when nothing is; one
+     * hand-off row says what actually happened instead.
+     */
+    protected function buildEngineerStages($wo): array
+    {
+        if ($this->routedStraightToEngineerManager($wo)) {
+            return [$this->makeStage(
+                __('Engineer Manager Assignment'),
+                true,
+                __('Assigned'),
+                $wo->engineerManager->name ?? '-',
+                $wo->assigned_to_engineer_manager_at
+            )];
+        }
+
+        $eAssigned = (bool) $wo->engineer_id;
+        $assignedByName = $wo->assignedToEngineerBy->name ?? ($wo->engineer->name_en ?? '-');
+
+        $awaitingConfirm = $wo->wo_status === 'Awaiting Confirmation';
+        $confirmed = (bool) $wo->confirmed_by_engineer_at;
+        $confirmedByName = $wo->confirmedByEngineer->name ?? ($wo->engineer->name_en ?? '-');
+
+        $zResolved = (bool) $wo->zone_engineer_resolved_at;
+        $escalated = (bool) $wo->escalated_to_central_at;
+        $zoneByName = $zResolved
+            ? ($wo->zoneEngineerResolvedBy->name ?? ($wo->engineer->name_en ?? '-'))
+            : ($escalated ? ($wo->escalatedToCentralBy->name ?? ($wo->engineer->name_en ?? '-')) : ($wo->engineer->name_en ?? '-'));
+
+        return [
+            $this->makeStage(__('Engineer Assignment'), $eAssigned, $eAssigned ? __('Assigned') : '-', $assignedByName, $wo->assigned_to_engineer_at),
+            $this->makeStage(__('Engineer Confirmation'), $confirmed, $confirmed ? __('Confirmed') : ($awaitingConfirm ? __('Pending') : '-'), $confirmedByName, $wo->confirmed_by_engineer_at),
+            $this->makeStage(__('Zone Engineer'), $zResolved || $escalated, $zResolved ? __('Resolved') : ($escalated ? __('Escalated') : '-'), $zoneByName, $zResolved ? $wo->zone_engineer_resolved_at : ($escalated ? $wo->escalated_to_central_at : null)),
+        ];
+    }
+
+    /**
+     * Map a stored hold_reason key (or raw value) to a human label.
+     */
+    protected function holdReasonLabel(?string $reason): string
+    {
+        if (!$reason) {
+            return '';
+        }
+        $map = [
+            'awaiting_vendor_diagnosis'   => __('Awaiting vendor diagnosis'),
+            'awaiting_spare_part_arrival' => __('Awaiting spare parts arrival'),
+            'awaiting_po_issuance'        => __('Waiting for PO Issuance'),
+            'awaiting_vendor_supply'      => __('Waiting for Supply from Vendor'),
+            'awaiting_budget_approval'    => __('Waiting for Budget Approval'),
+            'stock_unavailable'           => __('Stock Unavailable'),
+            'other'                       => __('Other'),
+        ];
+        return $map[$reason] ?? $reason;
+    }
+
+    /**
+     * Build the Hold stage row(s) for the timeline. Returns an array of stages
+     * (the Hold itself, plus a Resume row when the WO has been released).
+     *
+     * The Hold stage persists in the timeline once recorded, even after the WO
+     * has moved past the Hold state, so the workflow history stays visible.
+     */
+    protected function buildHoldStages($wo): array
+    {
+        $stages = [];
+
+        $hasHoldHistory = $wo->hold_at || ($wo->hold_reason && in_array($wo->wo_status, ['Hold', 'Need Parts', 'Waiting Parts']));
+        if (!$hasHoldHistory) {
+            return $stages;
+        }
+
+        $stillOnHold = $wo->wo_status === 'Hold';
+        $reasonLabel = $this->holdReasonLabel($wo->hold_reason);
+        $comment     = trim((string) $wo->engineer_comment);
+
+        $actionLines = [];
+        if ($reasonLabel !== '') {
+            $actionLines[] = '<strong>' . __('Reason') . ':</strong> ' . e($reasonLabel);
+        }
+        if ($comment !== '') {
+            $actionLines[] = '<span style="color:#a1a1aa"><strong>' . __('Comment') . ':</strong> ' . nl2br(e($comment)) . '</span>';
+        }
+        $actionHtml = $actionLines === [] ? '-' : implode('<br>', $actionLines);
+
+        $byName = $wo->holdBy?->name ?? ($wo->engineerManager?->name ?? ($wo->engineer->name_en ?? '-'));
+
+        $stages[] = $this->makeStage(
+            __('Hold'),
+            !$stillOnHold,
+            $actionHtml,
+            $byName,
+            $wo->hold_at,
+            $stillOnHold ? 'on_hold' : null   // ← drives orange "On Hold" badge + always-visible
+        );
+
+        if ($wo->hold_resumed_at) {
+            $resumedBy = $wo->holdResumedBy?->name ?? '-';
+            $stages[] = $this->makeStage(
+                __('Resumed from Hold'),
+                true,
+                __('Resumed'),
+                $resumedBy,
+                $wo->hold_resumed_at
+            );
+        }
+
+        return $stages;
+    }
+
+    /**
      * Shared JS that forces .wo-summary and .wo-timeline to span the full panel width,
      * overriding Nova's label+value flex layout.
      */
@@ -143,10 +274,30 @@ CSS;
 
     protected function renderTimelineTable(array $stages): string
     {
+        // ── A stage of type 'on_hold' is the active state: every earlier
+        //    stage auto-completes, and the hold row becomes "current".
+        $onHoldIdx = null;
+        foreach ($stages as $i => $s) {
+            if (($s['type'] ?? null) === 'on_hold') {
+                $onHoldIdx = $i;
+                break;
+            }
+        }
+        if ($onHoldIdx !== null) {
+            for ($i = 0; $i < $onHoldIdx; $i++) {
+                if (!$stages[$i]['completed'] && ($stages[$i]['type'] ?? null) !== 'rejected') {
+                    $stages[$i]['completed'] = true;
+                    if ($stages[$i]['action'] === '-') {
+                        $stages[$i]['action'] = __('Done');
+                    }
+                }
+            }
+        }
+
         // Normalize: if a later stage is completed, all earlier stages must be too
         $lastCompletedIdx = -1;
         foreach ($stages as $i => $s) {
-            if ($s['completed'] || ($s['type'] ?? null) === 'rejected') {
+            if ($s['completed'] || in_array($s['type'] ?? null, ['rejected', 'on_hold'], true)) {
                 $lastCompletedIdx = $i;
             }
         }
@@ -159,11 +310,15 @@ CSS;
             }
         }
 
-        $currentIdx = null;
-        foreach ($stages as $i => $s) {
-            if (!$s['completed'] && ($s['type'] ?? null) !== 'rejected') {
-                $currentIdx = $i;
-                break;
+        // Pick the "current" stage. The on-hold stage wins if present;
+        // otherwise the first non-completed non-rejected stage.
+        $currentIdx = $onHoldIdx;
+        if ($currentIdx === null) {
+            foreach ($stages as $i => $s) {
+                if (!$s['completed'] && ($s['type'] ?? null) !== 'rejected') {
+                    $currentIdx = $i;
+                    break;
+                }
             }
         }
 
@@ -179,10 +334,12 @@ CSS;
 .wo-timeline .badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:600;white-space:nowrap}
 .wo-timeline .badge-done{background:#059669;color:#fff}
 .wo-timeline .badge-current{background:#d97706;color:#fff;animation:wo-pulse 2s infinite}
+.wo-timeline .badge-hold{background:#f59e0b;color:#000;animation:wo-pulse 2s infinite}
 .wo-timeline .badge-pending{background:#27272a;color:#a1a1aa}
 .wo-timeline .badge-rejected{background:#dc2626;color:#fff}
 .wo-timeline .row-done{background:#18181b;color:#e4e4e7}
 .wo-timeline .row-current{background:linear-gradient(135deg,#064e3b,#065f46);color:#a7f3d0}
+.wo-timeline .row-hold{background:linear-gradient(135deg,#78350f,#92400e);color:#fde68a}
 .wo-timeline .row-pending{background:#111113;color:#71717a}
 .wo-timeline .row-rejected{background:#450a0a;color:#fca5a5}
 .wo-timeline .mono{font-family:ui-monospace,monospace;font-size:12px}
@@ -208,14 +365,22 @@ CSS;
             $isCompleted = $stage['completed'];
             $isRejected = ($stage['type'] ?? null) === 'rejected';
 
-            if (!$isCompleted && !$isCurrent && !$isRejected) {
+            $isOnHoldStage = ($stage['type'] ?? null) === 'on_hold';
+
+            if (!$isCompleted && !$isCurrent && !$isRejected && !$isOnHoldStage) {
                 continue;
             }
+
+            $isOnHold = ($stage['type'] ?? null) === 'on_hold';
 
             if ($isRejected) {
                 $rowClass = 'row-rejected';
                 $icon = '<span style="color:#ef4444">✕</span>';
                 $badge = '<span class="badge badge-rejected">' . __('Rejected') . '</span>';
+            } elseif ($isOnHold) {
+                $rowClass = 'row-hold';
+                $icon = '<span style="color:#f59e0b">⏸</span>';
+                $badge = '<span class="badge badge-hold">' . __('On Hold') . '</span>';
             } elseif ($isCompleted) {
                 $rowClass = 'row-done';
                 $icon = '<span style="color:#10b981">✓</span>';
@@ -291,19 +456,30 @@ CSS;
         }
 
         $buttons = $this->getActionButtonsForWorkorder($wo, $user);
+        $editAuthorized = $this->canShowEdit($wo, $user);
 
-        if (empty($buttons)) {
+        if (empty($buttons) && !$editAuthorized) {
             return '';
         }
 
         $resourceUri = $this->getResourceUri();
-        
-        $html = '<style>.wo-ab{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:8px;border:1px solid #27272a;font-size:13px;font-weight:600;background:#18181b;color:#e4e4e7;cursor:pointer;transition:all .15s;text-decoration:none;white-space:nowrap;font-family:inherit}.wo-ab:hover{background:#27272a;border-color:rgba(245,158,11,.25);color:#f59e0b}</style>';
+
+        $html = '<style>'
+            . '.wo-ab{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:8px;border:1px solid #27272a;font-size:13px;font-weight:600;background:#18181b;color:#e4e4e7;cursor:pointer;transition:all .15s;text-decoration:none;white-space:nowrap;font-family:inherit}'
+            . '.wo-ab:hover{background:#27272a;border-color:rgba(245,158,11,.25);color:#f59e0b}'
+            . '.wo-ab-edit{background:#1e3a8a;border-color:rgba(96,165,250,.35);color:#bfdbfe}'
+            . '.wo-ab-edit:hover{background:#1e40af;border-color:rgba(96,165,250,.7);color:#fff}'
+            . '</style>';
 
         // JS loaded via Nova::script('wo-actions') in NovaServiceProvider
         // window._woTrigger(uriKey) is available globally
 
         $html .= '<div id="wo-action-bar" style="padding:14px 20px;border-top:1px solid #27272a;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;">';
+
+        if ($editAuthorized) {
+            $editUrl = '/resources/' . $resourceUri . '/' . $woId . '/edit';
+            $html .= '<a href="' . $editUrl . '" class="wo-ab wo-ab-edit">&#9998; ' . __('Edit Workorder') . '</a>';
+        }
 
         foreach ($buttons as $btn) {
             $uk = $btn['uriKey'];
@@ -314,6 +490,25 @@ CSS;
         $html .= '</div>';
 
         return $html;
+    }
+
+    /**
+     * Whether the Edit button should be visible in the timeline action bar.
+     * Closed workorders are read-only. Otherwise, anyone with admin / engineer /
+     * engineer_manager / manager privileges can navigate to the edit form.
+     */
+    protected function canShowEdit($wo, $user): bool
+    {
+        if (in_array($wo->wo_status, ['Closed'])) {
+            return false;
+        }
+        return $user->hasRole('admin')
+            || $user->hasRole('superadmin')
+            || $user->hasRole('admin_sector')
+            || $user->hasRole('admin_site')
+            || $user->hasRole('engineer_manager')
+            || $user->hasRole('engineer')
+            || $user->hasRole('manager');
     }
 
     /**
@@ -521,7 +716,7 @@ CSS;
         }
 
         return [
-            'wo_no' => $wo->no ?? ('WO-' . $wo->id),
+            'wo_no' => $wo->id,
             'type' => $wo->type ?? '-',
             'status' => $wo->wo_status ?? 'New',
             'priority' => $wo->priority ?? 'Normal',

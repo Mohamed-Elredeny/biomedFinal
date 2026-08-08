@@ -42,15 +42,22 @@ class EnsureMonthlyPpmCycle
                 return;
             }
 
-            // Short-circuit when this month's cycle already exists — no work.
-            $exists = PpmCycle::query()
+            // Short-circuit only when this month's cycle exists AND its
+            // engineers have actually been notified. A cycle row created
+            // without an announcement (manual batch, partial/crashed run)
+            // would otherwise silence the month-start ping forever.
+            $cycle = PpmCycle::query()
                 ->where('year', (int) now()->year)
                 ->where('month', (int) now()->month)
-                ->exists();
+                ->first();
 
-            if (! $exists) {
+            if (! $cycle || ! $cycle->notifications_sent_at) {
                 Artisan::call('ppm:start-cycle');
-                Log::info('EnsureMonthlyPpmCycle: started ' . now()->format('F Y') . ' PPM cycle via web fallback.');
+                Log::info(sprintf(
+                    'EnsureMonthlyPpmCycle: ran ppm:start-cycle for %s via web fallback (%s).',
+                    now()->format('F Y'),
+                    $cycle ? 'cycle existed but was never announced' : 'cycle was missing'
+                ));
             }
         } catch (\Throwable $e) {
             // Never break a page over the background check.

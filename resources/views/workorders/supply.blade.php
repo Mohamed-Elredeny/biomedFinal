@@ -530,6 +530,31 @@
                                                 </table>
                                                 @endif
 
+                                                {{-- ======= OTHER ITEMS TABLE ======= --}}
+                                                @if($supplyType === 'other' && !empty($workorder->other_items) && is_array($workorder->other_items))
+                                                <p dir="rtl" style="margin-top: 6pt; margin-bottom: 2pt; font-size: 11pt;">
+                                                    <strong>الأصناف الأخرى / Other Items:</strong>
+                                                </p>
+                                                <table cellspacing="0" cellpadding="0" style="border: 0.5pt solid #000; border-collapse: collapse; width: 80%; margin-top: 4pt;">
+                                                    <thead>
+                                                        <tr>
+                                                            <th class="label-cell" style="text-align: center; font-size: 10pt;">#</th>
+                                                            <th class="label-cell" style="text-align: left; font-size: 10pt;">Item</th>
+                                                            <th class="label-cell" style="text-align: center; font-size: 10pt;">Qty</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach($workorder->other_items as $idx => $item)
+                                                        <tr>
+                                                            <td class="value-cell" style="text-align: center; font-size: 10pt;">{{ $idx + 1 }}</td>
+                                                            <td class="value-cell" style="font-size: 10pt;">{{ $item['name'] ?? '-' }}</td>
+                                                            <td class="value-cell" style="text-align: center; font-size: 10pt;">{{ $item['quantity'] ?? 0 }}</td>
+                                                        </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                                @endif
+
                                                 {{-- ======= IT SYSTEMS / SERVICES DETAILS ======= --}}
                                                 @if($isServices)
                                                 <p dir="rtl" style="margin-top: 6pt; margin-bottom: 2pt; font-size: 11pt;">

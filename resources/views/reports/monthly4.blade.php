@@ -7,7 +7,7 @@
     <title>Monthly Maintenance Report - Maternity Hospital</title>
 
     <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/js/chart-4.5.1.min.js"></script>
 
     <style>
         :root {

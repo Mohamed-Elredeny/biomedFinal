@@ -1,0 +1,38 @@
+[
+    {
+        "id": 1,
+        "name": "superadmin",
+        "created_at": "2025-12-24 21:59:35",
+        "updated_at": "2025-12-24 21:59:35"
+    },
+    {
+        "id": 2,
+        "name": "admin",
+        "created_at": "2025-12-24 21:59:36",
+        "updated_at": "2025-12-24 21:59:36"
+    },
+    {
+        "id": 3,
+        "name": "user",
+        "created_at": "2025-12-24 21:59:36",
+        "updated_at": "2025-12-24 21:59:36"
+    },
+    {
+        "id": 4,
+        "name": "manager",
+        "created_at": "2025-12-24 21:59:36",
+        "updated_at": "2025-12-24 21:59:36"
+    },
+    {
+        "id": 5,
+        "name": "engineer",
+        "created_at": "2025-12-24 21:59:36",
+        "updated_at": "2025-12-24 21:59:36"
+    },
+    {
+        "id": 6,
+        "name": "engineer_manager",
+        "created_at": "2026-02-24 21:34:20",
+        "updated_at": "2026-02-24 21:34:20"
+    }
+]

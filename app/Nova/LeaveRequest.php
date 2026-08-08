@@ -32,6 +32,16 @@ class LeaveRequest extends Resource
         return __('Leave Request');
     }
 
+    public static function redirectAfterCreate(NovaRequest $request, $resource)
+    {
+        return '/resources/' . static::uriKey();
+    }
+
+    public static function redirectAfterUpdate(NovaRequest $request, $resource)
+    {
+        return '/resources/' . static::uriKey();
+    }
+
     public static function indexQuery(NovaRequest $request, $query)
     {
         $user = $request->user();
@@ -147,13 +157,12 @@ class LeaveRequest extends Resource
                 ->rules('required')
                 ->disk('public'),
 
-            // ── Handover (vacation only) ──
+            // ── Handover (vacation only, optional) ──
             BelongsTo::make(__('Handover Person'), 'handoverUser', User::class)
-                ->rules('required_if:type,vacation')
                 ->nullable()
                 ->searchable()
                 ->withSubtitles()
-                ->help(__('Users: same site | Engineers: another engineer'))
+                ->help(__('Optional. Leave empty to send directly to admin. Users: same site | Engineers: another engineer'))
                 ->relatableQueryUsing(function (NovaRequest $request, $query) {
                     $user = $request->user();
                     $query->where('users.id', '!=', $user->id);
@@ -210,6 +219,61 @@ class LeaveRequest extends Resource
             Textarea::make(__('Rejection Reason'), 'rejection_reason')
                 ->exceptOnForms()
                 ->nullable(),
+
+            Text::make(__('Quick Actions'), function () {
+                $user = auth()->user();
+                if (!$user || !$this->id) {
+                    return '';
+                }
+
+                $token   = csrf_token();
+                $id      = $this->id;
+                $buttons = [];
+
+                $btnStyle = 'padding:10px 22px;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px;box-shadow:0 2px 4px rgba(0,0,0,0.1);';
+                $green    = 'background:#10b981;' . $btnStyle;
+                $red      = 'background:#ef4444;' . $btnStyle;
+
+                // Handover buttons — current user is the handover person and pending
+                if ((int) $this->handover_user_id === (int) $user->id && $this->handover_status === 'pending') {
+                    $buttons[] = '<form method="POST" action="/leave-requests/' . $id . '/accept-handover" style="display:inline-block;margin:4px">'
+                        . '<input type="hidden" name="_token" value="' . $token . '">'
+                        . '<button type="submit" style="' . $green . '">✓ ' . __('Accept Handover') . '</button>'
+                        . '</form>';
+
+                    $rejectPrompt = addslashes(__('Reason (optional):'));
+                    $buttons[] = '<form method="POST" action="/leave-requests/' . $id . '/reject-handover" style="display:inline-block;margin:4px" onsubmit="this.querySelector(\'[name=reason]\').value = prompt(\'' . $rejectPrompt . '\') || \'\'">'
+                        . '<input type="hidden" name="_token" value="' . $token . '">'
+                        . '<input type="hidden" name="reason" value="">'
+                        . '<button type="submit" style="' . $red . '">✗ ' . __('Reject Handover') . '</button>'
+                        . '</form>';
+                }
+
+                // Admin buttons
+                if ($user->hasRole('admin') || $user->hasRole('superadmin')) {
+                    if ($this->status === 'handover_accepted') {
+                        $buttons[] = '<form method="POST" action="/leave-requests/' . $id . '/admin-approve" style="display:inline-block;margin:4px">'
+                            . '<input type="hidden" name="_token" value="' . $token . '">'
+                            . '<button type="submit" style="' . $green . '">✓ ' . __('Admin Approve') . '</button>'
+                            . '</form>';
+                    }
+
+                    if (in_array($this->status, ['pending', 'handover_accepted'])) {
+                        $rejectPrompt = addslashes(__('Rejection reason:'));
+                        $buttons[] = '<form method="POST" action="/leave-requests/' . $id . '/admin-reject" style="display:inline-block;margin:4px" onsubmit="const r = prompt(\'' . $rejectPrompt . '\'); if(!r) return false; this.querySelector(\'[name=reason]\').value = r;">'
+                            . '<input type="hidden" name="_token" value="' . $token . '">'
+                            . '<input type="hidden" name="reason" value="">'
+                            . '<button type="submit" style="' . $red . '">✗ ' . __('Admin Reject') . '</button>'
+                            . '</form>';
+                    }
+                }
+
+                if (empty($buttons)) {
+                    return '<span style="color:#9ca3af;font-style:italic">' . __('No actions available.') . '</span>';
+                }
+
+                return '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">' . implode('', $buttons) . '</div>';
+            })->asHtml()->onlyOnDetail(),
         ];
     }
 
@@ -257,18 +321,24 @@ class LeaveRequest extends Resource
     {
         return [
             (new Actions\AcceptHandover)
+                ->showInline()
+                ->showOnDetail()
                 ->canRun(function ($request, $model) {
                     return (int) $model->handover_user_id === (int) $request->user()->id
                         && $model->handover_status === 'pending';
                 }),
 
             (new Actions\RejectHandover)
+                ->showInline()
+                ->showOnDetail()
                 ->canRun(function ($request, $model) {
                     return (int) $model->handover_user_id === (int) $request->user()->id
                         && $model->handover_status === 'pending';
                 }),
 
             (new Actions\AdminApproveLeave)
+                ->showInline()
+                ->showOnDetail()
                 ->canSee(fn ($request) =>
                     $request->user()->hasRole('admin') || $request->user()->hasRole('superadmin')
                 )
@@ -277,6 +347,8 @@ class LeaveRequest extends Resource
                 }),
 
             (new Actions\AdminRejectLeave)
+                ->showInline()
+                ->showOnDetail()
                 ->canSee(fn ($request) =>
                     $request->user()->hasRole('admin') || $request->user()->hasRole('superadmin')
                 )

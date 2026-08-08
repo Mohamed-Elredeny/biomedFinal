@@ -2,79 +2,38 @@
 
 namespace App\Nova\Metrics;
 
+use App\Models\Workorder;
+use App\Support\DashboardFilters;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Metrics\Progress;
-use App\Models\Workorder;
 
 class MonthlyProgressCorWorkorders extends Progress
 {
-    /**
-     * Calculate the value of the metric.
-     *
-     * @param  \Laravel\Nova\Http\Requests\NovaRequest  $request
-     * @return mixed
-     */
     public function calculate(NovaRequest $request)
     {
-       
+        $filters = new DashboardFilters($request);
 
-            $role = Auth()->user()->roles()->first() ? Auth()->user()->roles()->first()->name : 'user';
-          switch ($role){
+        $base = Workorder::where('type', 'Corrective');
+        $filters->applyWorkorder($base);
+        $target = max($base->count(), 1);
 
-            case 'admin' :
-                case 'superadmin' :
-                     $target = Workorder::where('type','Corrective')->where('wo_date', '>=', now()->startOfMonth())->count();
-                     return $this->count($request, Workorder::class, function ($query) {
-                        return $query->where('type','Corrective')->where('wo_date', '>=', now()->startOfMonth())->where('wo_status','Closed');
-                     }, target: max($target, 1));
-                break ;
-
-                      case 'admin_site' :
-                            $site = Auth()->user()->site->id;
-                            $target = Workorder::where('type','Corrective')->where('wo_date', '>=', now()->startOfMonth())
-                                ->whereHas('equipment', fn($q) => $q->where('site_id', $site))->count();
-                             return $this->count($request, Workorder::class, function ($query) use ($site) {
-                                return $query->where('type','Corrective')->where('wo_date', '>=', now()->startOfMonth())->where('wo_status','Closed')
-                                    ->whereHas('equipment', fn($q) => $q->where('site_id', $site));
-                             }, target: max($target, 1));
-                break ;
-
-            case 'admin_sector' :
-                $site = Auth()->user()->site->id;
-                $target = Workorder::where('type','Corrective')->where('wo_date', '>=', now()->startOfMonth())
-                    ->whereHas('equipment', fn($q) => $q->where('site_id', $site))->count();
-                return $this->count($request, Workorder::class, function ($query) use ($site) {
-                    return $query->where('type','Corrective')->where('wo_date', '>=', now()->startOfMonth())->where('wo_status','Closed')
-                        ->whereHas('equipment', fn($q) => $q->where('site_id', $site));
-                }, target: max($target, 1));
-                          break ;
-          }
-
+        return $this->count($request, Workorder::class, function ($query) use ($filters) {
+            $query->where('type', 'Corrective')->where('wo_status', 'Closed');
+            return $filters->applyWorkorder($query);
+        }, target: $target);
     }
 
-    /**
-     * Determine the amount of time the results of the metric should be cached.
-     *
-     * @return  \DateTimeInterface|\DateInterval|float|int
-     */
     public function cacheFor()
     {
-        //  return now()->addMinutes(5);
     }
 
-    /**
-     * Get the URI key for the metric.
-     *
-     * @return string
-     */
     public function uriKey()
     {
         return 'corrective-workorders';
     }
 
-     public function name()
+    public function name()
     {
         return __('Monthly Progress Cor Workorders');
     }
-
 }

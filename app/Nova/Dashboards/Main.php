@@ -2,6 +2,9 @@
 namespace App\Nova\Dashboards;
 
 use App\Models\Workorder;
+use App\Support\DashboardFilters;
+use App\Nova\Metrics\BudgetSpent;
+use App\Nova\Metrics\BudgetValue;
 use App\Nova\Metrics\DelayedPpm;
 use App\Nova\Metrics\DelayedWorkorder;
 use App\Nova\Metrics\MonthlyProgressCorWorkorders;
@@ -120,15 +123,17 @@ class Main extends Dashboard
 
     protected function adminCards(): array
     {
-        $corData = $this->getStatusCounts('Corrective');
-        $ppmData = $this->getStatusCounts('PPM');
-        $supplyData = $this->getStatusCounts('Supply', ['New', 'In Process', 'Complete', 'Closed']);
-        $servicesData = $this->getStatusCounts('Services', ['New', 'In Process', 'Complete', 'Closed']);
+        $filters = new DashboardFilters();
 
-        $corTotal = Workorder::where('type', 'Corrective')->where('wo_date', '>=', now()->startOfMonth())->count();
-        $ppmTotal = Workorder::where('type', 'PPM')->where('wo_date', '>=', now()->startOfMonth())->count();
-        $supplyTotal = Workorder::where('type', 'Supply')->where('wo_date', '>=', now()->startOfMonth())->count();
-        $servicesTotal = Workorder::where('type', 'Services')->where('wo_date', '>=', now()->startOfMonth())->count();
+        $corData = $this->getStatusCounts('Corrective', null, $filters);
+        $ppmData = $this->getStatusCounts('PPM', null, $filters);
+        $supplyData = $this->getStatusCounts('Supply', ['New', 'In Process', 'Complete', 'Closed'], $filters);
+        $servicesData = $this->getStatusCounts('Services', ['New', 'In Process', 'Complete', 'Closed'], $filters);
+
+        $corTotal      = $filters->applyWorkorder(Workorder::where('type', 'Corrective'))->count();
+        $ppmTotal      = $filters->applyWorkorder(Workorder::where('type', 'PPM'))->count();
+        $supplyTotal   = $filters->applyWorkorder(Workorder::where('type', 'Supply'))->count();
+        $servicesTotal = $filters->applyWorkorder(Workorder::where('type', 'Services'))->count();
 
         $vis = fn($r) => $this->notUser($r);
 
@@ -162,6 +167,13 @@ class Main extends Dashboard
             HoldWorkorders::make()->canSee($vis),
             UrgentWorkorder::make()->canSee($vis),
             LowStockSupplies::make()->canSee($vis),
+
+            // ── ROW 6: BUDGET ──
+            // What is left of the 5M after every Corrective work order with
+            // approved costs (parts + purchase orders). Same figure as the
+            // printed work-order report — see App\Support\MaintenanceBudget.
+            BudgetValue::make()->canSee($vis),
+            BudgetSpent::make()->canSee($vis),
 
             // ── ROW 6: PERFORMANCE ──
             MTTR::make()->canSee($vis),
@@ -205,13 +217,13 @@ class Main extends Dashboard
                 ->title(__('Monthly Workorder Trends'))
                 ->series([
                     ['barPercentage' => 0.6, 'label' => __('Corrective'), 'backgroundColor' => '#ef4444',
-                     'data' => $this->getLast6MonthsCounts('Corrective')],
+                     'data' => $this->getLast6MonthsCounts('Corrective', $filters)],
                     ['barPercentage' => 0.6, 'label' => __('PPM'), 'backgroundColor' => '#3b82f6',
-                     'data' => $this->getLast6MonthsCounts('PPM')],
+                     'data' => $this->getLast6MonthsCounts('PPM', $filters)],
                     ['barPercentage' => 0.6, 'label' => __('Supply'), 'backgroundColor' => '#f59e0b',
-                     'data' => $this->getLast6MonthsCounts('Supply')],
+                     'data' => $this->getLast6MonthsCounts('Supply', $filters)],
                     ['barPercentage' => 0.6, 'label' => __('Services'), 'backgroundColor' => '#10b981',
-                     'data' => $this->getLast6MonthsCounts('Services')],
+                     'data' => $this->getLast6MonthsCounts('Services', $filters)],
                 ])
                 ->options(['xaxis' => ['categories' => $this->getLast6MonthsLabels()]])
                 ->width('full'),
@@ -238,35 +250,21 @@ class Main extends Dashboard
 
     protected function sectorCards(): array
     {
-        $user = auth()->user();
-        if (!$user || !$user->sector) {
-            return [];
-        }
-        $sector = $user->sector->id;
-        $scope = fn($q) => $q->whereHas('equipment', fn($eq) => $eq->where('site_id', $sector));
-
-        return $this->buildScopedCards($scope);
+        return $this->buildScopedCards(new DashboardFilters());
     }
 
     protected function siteCards(): array
     {
-        $user = auth()->user();
-        if (!$user || !$user->site) {
-            return [];
-        }
-        $site = $user->site->id;
-        $scope = fn($q) => $q->whereHas('equipment', fn($eq) => $eq->where('site_id', $site));
-
-        return $this->buildScopedCards($scope);
+        return $this->buildScopedCards(new DashboardFilters());
     }
 
-    protected function buildScopedCards(\Closure $scope): array
+    protected function buildScopedCards(DashboardFilters $filters): array
     {
-        $corData = $this->getStatusCounts('Corrective', null, $scope);
-        $ppmData = $this->getStatusCounts('PPM', null, $scope);
+        $corData = $this->getStatusCounts('Corrective', null, $filters);
+        $ppmData = $this->getStatusCounts('PPM', null, $filters);
 
-        $corTotal = $scope(Workorder::where('type', 'Corrective')->where('wo_date', '>=', now()->startOfMonth()))->count();
-        $ppmTotal = $scope(Workorder::where('type', 'PPM')->where('wo_date', '>=', now()->startOfMonth()))->count();
+        $corTotal = $filters->applyWorkorder(Workorder::where('type', 'Corrective'))->count();
+        $ppmTotal = $filters->applyWorkorder(Workorder::where('type', 'PPM'))->count();
 
         $vis = fn($r) => $this->notUser($r);
 
@@ -283,6 +281,10 @@ class Main extends Dashboard
             // Progress
             MonthlyProgressCorWorkorders::make()->canSee($vis),
             MonthlyProgressPpmWorkorders::make()->canSee($vis),
+            // Budget — role-scoped, so a sector/site admin sees their own
+            // drawdown rather than the national figure.
+            BudgetValue::make()->canSee($vis),
+            BudgetSpent::make()->canSee($vis),
 
             (new DoughnutChart())
                 ->title(__('Monthly Workorder Distribution'))
@@ -315,27 +317,37 @@ class Main extends Dashboard
         ];
     }
 
-    protected function getStatusCounts(string $type, ?array $statuses = null, ?\Closure $scope = null): array
+    protected function getStatusCounts(string $type, ?array $statuses = null, ?DashboardFilters $filters = null): array
     {
         $statuses = $statuses ?? ['New', 'In Process', 'Need Parts', 'Waiting Parts', 'Complete', 'Closed'];
         $counts = [];
         foreach ($statuses as $status) {
-            $q = Workorder::where('type', $type)
-                ->where('wo_date', '>=', now()->startOfMonth())
-                ->where('wo_status', $status);
-            if ($scope) $q = $scope($q);
+            $q = Workorder::where('type', $type)->where('wo_status', $status);
+            if ($filters) {
+                $filters->applyWorkorder($q);
+            } else {
+                $q->where('wo_date', '>=', now()->startOfMonth());
+            }
             $counts[$status] = $q->count();
         }
         return $counts;
     }
 
-    protected function getLast6MonthsCounts(string $type): array
+    protected function getLast6MonthsCounts(string $type, ?DashboardFilters $filters = null): array
     {
         $counts = [];
         for ($i = 5; $i >= 0; $i--) {
             $start = now()->subMonths($i)->startOfMonth();
             $end = now()->subMonths($i)->endOfMonth();
-            $counts[] = Workorder::where('type', $type)->whereBetween('wo_date', [$start, $end])->count();
+            $q = Workorder::where('type', $type)->whereBetween('wo_date', [$start, $end]);
+            if ($filters && $filters->effectiveSiteId()) {
+                $sid = $filters->effectiveSiteId();
+                $q->where(function ($qq) use ($sid) {
+                    $qq->where('site_id', $sid)
+                       ->orWhereHas('equipment', fn($e) => $e->where('site_id', $sid));
+                });
+            }
+            $counts[] = $q->count();
         }
         return $counts;
     }

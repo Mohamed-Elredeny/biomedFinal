@@ -43,8 +43,10 @@ class LeaveRequest extends Model
                 $lr->user_id = auth()->id();
             }
 
-            // Permission requests skip handover flow → go straight to admin
-            if ($lr->type === 'permission') {
+            // Skip handover flow → go straight to admin when:
+            //   - type is permission (always), OR
+            //   - type is vacation but no handover person selected
+            if ($lr->type === 'permission' || ($lr->type === 'vacation' && empty($lr->handover_user_id))) {
                 $lr->handover_user_id = null;
                 $lr->handover_status = 'accepted';
                 $lr->status = 'handover_accepted';

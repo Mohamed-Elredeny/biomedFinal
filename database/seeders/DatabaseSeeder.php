@@ -2,25 +2,30 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
+/**
+ * `php artisan migrate:fresh --seed` rebuilds a working system.
+ *
+ * SnapshotSeeder carries the real reference data — sites, users, engineers,
+ * the equipment inventory and the work built on top — captured from a live
+ * database by `php artisan db:export-seed`. Everything after it only fills in
+ * what the snapshot might be missing, so the order matters: roles first (the
+ * snapshot may predate a new one), then the data, then the guarantees.
+ */
 class DatabaseSeeder extends Seeder
 {
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $this->call([
+            RolesAndPermissionsSeeder::class,
+            EngineerManagerRoleSeeder::class,
 
-        // User::factory()->create([
-        //     'name' => 'Test User',
-        //     'email' => 'test@example.com',
-        // ]);
+            // The system's actual data.
+            SnapshotSeeder::class,
 
-        $this->call(RolesAndPermissionsSeeder::class) ;
-
+            // Guarantees that must hold even against an older snapshot.
+            CentralLabTeamSeeder::class,
+        ]);
     }
 }

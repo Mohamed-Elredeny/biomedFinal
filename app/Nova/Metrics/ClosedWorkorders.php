@@ -3,6 +3,7 @@
 namespace App\Nova\Metrics;
 
 use App\Models\Workorder;
+use App\Support\DashboardFilters;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Metrics\Value;
 
@@ -38,19 +39,17 @@ class ClosedWorkorders extends Value
             if ($engId = $user->engineer?->id) {
                 $query->where('engineer_id', $engId);
             }
-        } elseif ($role === 'admin_sector' && $user->sector) {
-            $query->whereHas('equipment', fn($q) => $q->where('site_id', $user->sector->id));
-        } elseif ($role === 'admin_site' && $user->site) {
-            $query->whereHas('equipment', fn($q) => $q->where('site_id', $user->site->id));
         }
-        // engineer_manager / admin / superadmin → no scope (sees all)
+        // admin / superadmin / engineer_manager / admin_sector / admin_site
+        // are scoped via DashboardFilters below.
+
+        (new DashboardFilters($request))->applyWorkorder($query);
 
         return $this->result($query->count())->format('0,0');
     }
 
     public function cacheFor()
     {
-        return now()->addMinute();
     }
 
     public function uriKey()

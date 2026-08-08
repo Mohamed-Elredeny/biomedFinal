@@ -13,6 +13,13 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
          $middleware->web(append: [
         \Badinansoft\LanguageSwitch\Http\Middleware\LanguageSwitch::class,
+
+        // Inactive accounts authenticate fine and are then rejected by Nova's
+        // `viewNova` gate with a bare 403, which reads as a broken login.
+        // Bounce them to the login screen with a message instead.
+        // Must sit on the `web` group (session + auth resolved), which Nova's
+        // own middleware stack includes.
+        \App\Http\Middleware\EnsureUserIsActive::class,
                  ]);
 
         // Self-healing month-start PPM cycle — runs once/day after the response

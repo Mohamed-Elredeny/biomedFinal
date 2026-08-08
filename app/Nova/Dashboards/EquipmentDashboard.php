@@ -4,6 +4,7 @@ namespace App\Nova\Dashboards;
 
 use App\Models\Equipment;
 use App\Models\Workorder;
+use App\Support\DashboardFilters;
 use Laravel\Nova\Dashboard;
 use App\Nova\Metrics\TotalEquipment;
 use App\Nova\Metrics\EquipmentByClass;
@@ -37,21 +38,38 @@ class EquipmentDashboard extends Dashboard
         $user = auth()->user();
         $vis = fn($r) => !$user || !$user->hasRole('user');
 
+        $filters = new DashboardFilters();
+        $siteId = $filters->effectiveSiteId();
+
         $months = ['jan','feb','march','april','may','june','july','aug','sep','oct','nov','dec'];
         $monthLabels = [
             __('January'), __('February'), __('March'), __('April'),
             __('May'), __('June'), __('July'), __('August'),
             __('September'), __('October'), __('November'), __('December'),
         ];
-        $ppmCounts = array_map(fn($m) => Equipment::where($m, '<>', false)->count(), $months);
+        $ppmCounts = array_map(function ($m) use ($filters) {
+            $q = Equipment::where($m, '<>', false);
+            $filters->applyEquipment($q);
+            return $q->count();
+        }, $months);
 
         $corByMonth = [];
         $ppmByMonth = [];
         for ($i = 5; $i >= 0; $i--) {
             $start = now()->subMonths($i)->startOfMonth();
             $end = now()->subMonths($i)->endOfMonth();
-            $corByMonth[] = Workorder::where('type', 'Corrective')->whereBetween('wo_date', [$start, $end])->count();
-            $ppmByMonth[] = Workorder::where('type', 'PPM')->whereBetween('wo_date', [$start, $end])->count();
+            $cor = Workorder::where('type', 'Corrective')->whereBetween('wo_date', [$start, $end]);
+            $ppm = Workorder::where('type', 'PPM')->whereBetween('wo_date', [$start, $end]);
+            if ($siteId) {
+                $scope = function ($qq) use ($siteId) {
+                    $qq->where('site_id', $siteId)
+                       ->orWhereHas('equipment', fn($e) => $e->where('site_id', $siteId));
+                };
+                $cor->where($scope);
+                $ppm->where($scope);
+            }
+            $corByMonth[] = $cor->count();
+            $ppmByMonth[] = $ppm->count();
         }
         $last6Labels = [];
         for ($i = 5; $i >= 0; $i--) {

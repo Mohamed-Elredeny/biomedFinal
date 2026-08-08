@@ -1,0 +1,56 @@
+[
+    {
+        "id": 1,
+        "name_ar": "VISUAL INSPECTION , THE APPERANCE OF THE UNIT FOR ANY DAMAGE",
+        "name_en": "VISUAL INSPECTION , THE APPERANCE OF THE UNIT FOR ANY DAMAGE",
+        "checklist_id": 1,
+        "created_by": 1,
+        "created_at": null,
+        "updated_at": null
+    },
+    {
+        "id": 2,
+        "name_ar": "CHECK MECHANICAL PART",
+        "name_en": "CHECK MECHANICAL PART",
+        "checklist_id": 1,
+        "created_by": 1,
+        "created_at": null,
+        "updated_at": null
+    },
+    {
+        "id": 3,
+        "name_ar": "CLEAN AND LUBRICATE EXTERNAL MECHANISM IF NEEDED",
+        "name_en": "CLEAN AND LUBRICATE EXTERNAL MECHANISM IF NEEDED",
+        "checklist_id": 1,
+        "created_by": 1,
+        "created_at": null,
+        "updated_at": null
+    },
+    {
+        "id": 4,
+        "name_ar": "CHECK ANALOG / DIGITAL MEASURMENT INDICATOR FOR ACCURACY",
+        "name_en": "CHECK ANALOG / DIGITAL MEASURMENT INDICATOR FOR ACCURACY",
+        "checklist_id": 1,
+        "created_by": 1,
+        "created_at": null,
+        "updated_at": null
+    },
+    {
+        "id": 5,
+        "name_ar": "CHECK THE BATTERY STATUS",
+        "name_en": "CHECK THE BATTERY STATUS",
+        "checklist_id": 1,
+        "created_by": 1,
+        "created_at": null,
+        "updated_at": null
+    },
+    {
+        "id": 6,
+        "name_ar": "CHECK LCD AND ALL SEGMENT ARE ILLUMINATED",
+        "name_en": "CHECK LCD AND ALL SEGMENT ARE ILLUMINATED",
+        "checklist_id": 1,
+        "created_by": 1,
+        "created_at": null,
+        "updated_at": null
+    }
+]

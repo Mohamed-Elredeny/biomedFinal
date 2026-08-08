@@ -1,0 +1,79 @@
+[
+    {
+        "id": 1,
+        "user_id": 55,
+        "workorder_type": "Corrective",
+        "can_view": 1,
+        "can_approve": 0,
+        "supply_subtypes": null,
+        "ink_types": null,
+        "created_at": "2026-03-27 09:42:35",
+        "updated_at": "2026-03-27 09:42:35"
+    },
+    {
+        "id": 2,
+        "user_id": 55,
+        "workorder_type": "PPM",
+        "can_view": 1,
+        "can_approve": 0,
+        "supply_subtypes": null,
+        "ink_types": null,
+        "created_at": "2026-03-27 09:42:35",
+        "updated_at": "2026-03-27 09:42:35"
+    },
+    {
+        "id": 3,
+        "user_id": 55,
+        "workorder_type": "Supply",
+        "can_view": 1,
+        "can_approve": 1,
+        "supply_subtypes": "[\"equipment\",\"gas\",\"ink\",\"consumable\"]",
+        "ink_types": "[\"device\",\"office\"]",
+        "created_at": "2026-03-27 09:42:35",
+        "updated_at": "2026-03-27 09:42:35"
+    },
+    {
+        "id": 4,
+        "user_id": 67,
+        "workorder_type": "Corrective",
+        "can_view": 1,
+        "can_approve": 1,
+        "supply_subtypes": null,
+        "ink_types": null,
+        "created_at": "2026-08-07 02:29:49",
+        "updated_at": "2026-08-07 02:29:49"
+    },
+    {
+        "id": 5,
+        "user_id": 67,
+        "workorder_type": "PPM",
+        "can_view": 1,
+        "can_approve": 1,
+        "supply_subtypes": null,
+        "ink_types": null,
+        "created_at": "2026-08-07 02:29:49",
+        "updated_at": "2026-08-07 02:29:49"
+    },
+    {
+        "id": 6,
+        "user_id": 67,
+        "workorder_type": "Supply",
+        "can_view": 1,
+        "can_approve": 1,
+        "supply_subtypes": "[\"gas\",\"ink\",\"consumable\",\"other\"]",
+        "ink_types": "[\"device\",\"office\"]",
+        "created_at": "2026-08-07 02:29:49",
+        "updated_at": "2026-08-07 02:29:49"
+    },
+    {
+        "id": 7,
+        "user_id": 67,
+        "workorder_type": "Services",
+        "can_view": 1,
+        "can_approve": 1,
+        "supply_subtypes": null,
+        "ink_types": null,
+        "created_at": "2026-08-07 02:29:49",
+        "updated_at": "2026-08-07 02:29:49"
+    }
+]

@@ -2,9 +2,8 @@
 
 namespace App\Nova\Metrics;
 
-use App\Models\Equipment;
 use App\Models\Workorder;
-use Illuminate\Support\Facades\DB;
+use App\Support\DashboardFilters;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Metrics\Value;
 use Laravel\Nova\Metrics\ValueResult;
@@ -12,11 +11,20 @@ use Laravel\Nova\Metrics\ValueResult;
 class TopBreakdownEquipment extends Value
 {
     public $refreshWhenActionRuns = true;
+
     public function calculate(NovaRequest $request): ValueResult
     {
-        $count = Workorder::where('type', 'Corrective')
-            ->whereYear('created_at', now()->year)
-            ->select('equipment_id')
+        $filters = new DashboardFilters($request);
+        $q = Workorder::where('type', 'Corrective');
+
+        if ($filters->hasDateRange()) {
+            $filters->applyWorkorder($q, 'created_at');
+        } else {
+            $q->whereYear('created_at', now()->year);
+            $filters->applyWorkorder($q, 'created_at');
+        }
+
+        $count = $q->select('equipment_id')
             ->groupBy('equipment_id')
             ->havingRaw('COUNT(*) > 3')
             ->get()
@@ -27,7 +35,6 @@ class TopBreakdownEquipment extends Value
 
     public function cacheFor()
     {
-        // return now()->addMinutes(5);
     }
 
     public function uriKey()

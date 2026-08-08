@@ -1,0 +1,34 @@
+[
+    {
+        "id": 1,
+        "name_ar": "Mechanical Failure",
+        "name_en": "Mechanical Failure",
+        "created_by": 1,
+        "created_at": null,
+        "updated_at": null
+    },
+    {
+        "id": 2,
+        "name_ar": "Electrical Failure",
+        "name_en": "Electrical Failure",
+        "created_by": 1,
+        "created_at": null,
+        "updated_at": null
+    },
+    {
+        "id": 3,
+        "name_ar": "Operator Error",
+        "name_en": "Operator Error",
+        "created_by": 1,
+        "created_at": null,
+        "updated_at": null
+    },
+    {
+        "id": 4,
+        "name_ar": "Waiting for Parts",
+        "name_en": "Waiting for Parts",
+        "created_by": 1,
+        "created_at": null,
+        "updated_at": null
+    }
+]
