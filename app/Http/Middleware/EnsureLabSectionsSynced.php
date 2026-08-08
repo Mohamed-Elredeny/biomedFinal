@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use App\Support\CentralLabSections;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -17,19 +16,17 @@ use Illuminate\Support\Facades\Log;
  * request after the new files land it applies CentralLabSections::MAP, AFTER the
  * response is sent, then records that this MAP version is done.
  *
- * Same self-healing shape as EnsureMonthlyPpmCycle — cheap, atomic, and
- * incapable of breaking a page. Two guards:
+ * Same self-healing shape as EnsureMonthlyPpmCycle, which exists for the same
+ * reason (the host has no `schedule:run` cron).
  *
- *   1. A permanent marker keyed to CentralLabSections::VERSION, so the work
- *      happens once per mapping version, not once per request. Cache::add is
- *      atomic, so concurrent requests cannot double-trigger. `cache:clear` on
- *      deploy may wipe it — harmless, since apply() only writes rows that
- *      actually differ and a second pass finds nothing to do.
- *   2. apply() itself is idempotent.
- *
- * WHY IT STAYS after the sections are correct: it is also how the NEXT corrected
- * sheet reaches production. Bump VERSION alongside a MAP edit and the next page
- * view applies it.
+ * ONCE PER MAP VERSION — AND THAT IS THE WHOLE POINT. After it has run, the
+ * database is the only authority on which section owns a device: an admin who
+ * reassigns one in Nova must not have the snapshot quietly undo it on the next
+ * page view. So the marker is a FILE under storage/, not a cache entry —
+ * `cache:clear` runs on every deploy and would have released the guard, letting
+ * apply() revert exactly the kind of hand-correction Nova exists to make. The
+ * snapshot only speaks again when VERSION changes, i.e. when a corrected sheet
+ * is deliberately shipped.
  */
 class EnsureLabSectionsSynced
 {
@@ -40,16 +37,33 @@ class EnsureLabSectionsSynced
 
     public function terminate(Request $request, $response): void
     {
+        $marker = storage_path('app/lab-sections-' . CentralLabSections::VERSION . '.applied');
+
+        // The common case, and cheaper than the DB-backed cache this used to ask.
+        if (is_file($marker)) {
+            return;
+        }
+
         try {
-            $marker = 'equipment:lab-sections:' . CentralLabSections::VERSION;
-            if (! Cache::add($marker, 1, now()->addYear())) {
+            // 'x' fails when the file already exists, so two simultaneous
+            // first-requests cannot both claim the work.
+            $claim = @fopen($marker, 'x');
+
+            if ($claim === false) {
+                if (! is_file($marker)) {
+                    Log::warning('EnsureLabSectionsSynced: cannot write ' . $marker
+                        . ' — sections were left untouched. Fix permissions on storage/app.');
+                }
+
                 return;
             }
+
+            fclose($claim);
 
             $result = CentralLabSections::apply();
 
             // Only worth a log line when something actually moved — otherwise
-            // every deploy would leave an identical "changed nothing" entry.
+            // every fresh deploy leaves an identical "changed nothing" entry.
             if ($result['moved'] || $result['flagged']) {
                 Log::info(sprintf(
                     'EnsureLabSectionsSynced: applied map %s — %d device(s) moved to their section, '
@@ -62,14 +76,9 @@ class EnsureLabSectionsSynced
                 ));
             }
         } catch (\Throwable $e) {
-            // Never break a page over the background correction. Release the
-            // guard so the next request retries — in its own try, because the
-            // cache store is itself a candidate for what just failed.
-            try {
-                Cache::forget('equipment:lab-sections:' . CentralLabSections::VERSION);
-            } catch (\Throwable) {
-                // Nothing left to do; the retry will come after the next deploy.
-            }
+            // Never break a page over the background correction. Drop the marker
+            // so the next request retries rather than skipping the fix forever.
+            @unlink($marker);
 
             Log::warning('EnsureLabSectionsSynced failed: ' . $e->getMessage());
         }
