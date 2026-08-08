@@ -31,6 +31,13 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
  * REPORTED and left untouched — never silently unflagged or deleted.
  *
  * Dry-run by default; pass --apply to write inside a transaction.
+ *
+ * NOTE: this command needs a shell, and the production host is deployed by
+ * uploading files — nobody runs artisan there. So the same assignment also
+ * exists as a snapshot in {@see \App\Support\CentralLabSections}, which
+ * EnsureLabSectionsSynced applies on the first web request after a deploy. This
+ * command stays the reviewable, Excel-driven path: run it here to see the plan,
+ * then regenerate that snapshot and bump its VERSION in the same commit.
  */
 class SyncCentralLabSections extends Command
 {

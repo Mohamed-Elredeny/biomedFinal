@@ -27,6 +27,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // covers Nova requests. See App\Http\Middleware\EnsureMonthlyPpmCycle.
         $middleware->append(\App\Http\Middleware\EnsureMonthlyPpmCycle::class);
 
+        // Applies the Central-Lab section map once per version, after the
+        // response — deployment is a file upload here and deploy.yml never runs
+        // `migrate`, so a data fix has no other way in.
+        // See App\Http\Middleware\EnsureLabSectionsSynced.
+        $middleware->append(\App\Http\Middleware\EnsureLabSectionsSynced::class);
+
         // df_* cookies are set by dashboard-filters.js and read raw by
         // DashboardFilters; exempt them from Laravel's cookie encryption.
         $middleware->encryptCookies(except: [
