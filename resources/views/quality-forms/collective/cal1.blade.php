@@ -30,7 +30,7 @@
     // global Project settings (support / division / approver). Rank + name print
     // only when filled (blank = wet signature).
     $settingsDefaults = [
-        ['title' => trim((string) optional($project)->cal_support_title)  ?: 'مدير شعبة الإسناد الفني',      'rank' => trim((string) optional($project)->cal_support_rank),  'name' => trim((string) optional($project)->cal_support_name)],
+        ['title' => trim((string) optional($project)->qf_maintenance_title) ?: 'مدير قسم الصيانة',      'rank' => trim((string) optional($project)->cal_support_rank),  'name' => trim((string) optional($project)->cal_support_name)],
         ['title' => trim((string) optional($project)->cal_division_title) ?: 'مدير الشعبة',                   'rank' => trim((string) optional($project)->cal_division_rank), 'name' => trim((string) optional($project)->cal_division_name)],
         ['title' => trim((string) optional($project)->director_title)     ?: 'مدير إدارة المختبرات الجنائية', 'rank' => trim((string) optional($project)->director_rank),     'name' => trim((string) optional($project)->director_name)],
     ];
@@ -114,10 +114,11 @@
     <table class="signatures">
         <tr>
             @foreach ($sigs as $s)
-                <td>
-                    <strong>{{ $s['title'] }}</strong><br><br>
-                    @if ($s['rank'] !== ''){{ $s['rank'] }}<br>@endif
-                    @if ($s['name'] !== '')<strong>{{ $s['name'] }}</strong>@endif
+                {{-- Positions only (no rank / personal name) — signed by hand.
+                     Titles come from Project settings, or this form's own override. --}}
+                <td style="width:33%">
+                    @if ($loop->last)<strong>يعتمد،،،</strong><br>@endif
+                    <strong>{{ $s['title'] }}</strong><br><br><br>
                 </td>
             @endforeach
         </tr>

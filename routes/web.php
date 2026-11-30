@@ -26,36 +26,37 @@ Route::middleware(['auth'])->group(function () {
     })->name('dashboard-filters.data');
 });
 
-Route::get('/reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
-Route::get('/reports/monthly2', [ReportController::class, 'monthly2'])->name('reports.monthly2');
-Route::get('/reports/monthly3', [ReportController::class, 'monthly3'])->name('reports.monthly3');
-Route::get('/reports/monthly4', [ReportController::class, 'monthly4'])->name('reports.monthly4');
-Route::get('/reports/monthly5', [ReportController::class, 'monthly5'])->name('reports.monthly5');
-Route::get('/reports/delayedwo', [ReportController::class, 'delayedwo'])->name('reports.delayedwo');
-Route::get('/reports/urgentwo', [ReportController::class, 'urgentwo'])->name('reports.urgentwo');
-Route::get('/reports/warrantyeq', [ReportController::class, 'warrantyeq'])->name('reports.warrantyeq');
-Route::get('/reports/lowstockparts', [ReportController::class, 'lowstockparts'])->name('reports.lowstockparts');
+Route::middleware(['auth'])->group(function () {
+    Route::get('/reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
+    Route::get('/reports/monthly2', [ReportController::class, 'monthly2'])->name('reports.monthly2');
+    Route::get('/reports/monthly3', [ReportController::class, 'monthly3'])->name('reports.monthly3');
+    Route::get('/reports/monthly4', [ReportController::class, 'monthly4'])->name('reports.monthly4');
+    Route::get('/reports/monthly5', [ReportController::class, 'monthly5'])->name('reports.monthly5');
+    Route::get('/reports/delayedwo', [ReportController::class, 'delayedwo'])->name('reports.delayedwo');
+    Route::get('/reports/urgentwo', [ReportController::class, 'urgentwo'])->name('reports.urgentwo');
+    Route::get('/reports/warrantyeq', [ReportController::class, 'warrantyeq'])->name('reports.warrantyeq');
 
-Route::get('/reports/test', [ReportController::class, 'test'])->name('reports.test');
+    Route::get('/reports/test', [ReportController::class, 'test'])->name('reports.test');
 
-// Report Selection Pages
-Route::get('/reports/select/workorders', function () {
-    return view('reports.select-date');
-})->name('reports.select.workorders');
+    // Report Selection Pages
+    Route::get('/reports/select/workorders', function () {
+        return view('reports.select-date');
+    })->name('reports.select.workorders');
 
-Route::get('/reports/select/consumables', function () {
-    return view('reports.select-date-consumables');
-})->name('reports.select.consumables');
+    Route::get('/reports/select/consumables', function () {
+        return view('reports.select-date-consumables');
+    })->name('reports.select.consumables');
 
-Route::get('/reports/select/engineers', function () {
-    return view('reports.select-date-engineers');
-})->name('reports.select.engineers');
+    Route::get('/reports/select/engineers', function () {
+        return view('reports.select-date-engineers');
+    })->name('reports.select.engineers');
 
-// Actual Reports
-Route::get('/reports/workorders', [ReportController::class, 'workordersReport'])->name('reports.workorders');
-Route::get('/reports/equipment', [ReportController::class, 'equipmentReport'])->name('reports.equipment');
-Route::get('/reports/consumables', [ReportController::class, 'consumablesReport'])->name('reports.consumables');
-Route::get('/reports/engineers', [ReportController::class, 'engineersReport'])->name('reports.engineers');
+    // Actual Reports
+    Route::get('/reports/workorders', [ReportController::class, 'workordersReport'])->name('reports.workorders');
+    Route::get('/reports/equipment', [ReportController::class, 'equipmentReport'])->name('reports.equipment');
+    Route::get('/reports/consumables', [ReportController::class, 'consumablesReport'])->name('reports.consumables');
+    Route::get('/reports/engineers', [ReportController::class, 'engineersReport'])->name('reports.engineers');
+});
 
 Route::middleware(['auth'])->group(function () {
     Route::post('/workorders/{workorder}/quick-approve', [\App\Http\Controllers\WorkorderQuickActionController::class, 'approve'])->name('workorders.quick-approve');
@@ -75,10 +76,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/reports/center', [ReportController::class, 'center'])->name('reports.center');
 
     Route::get('/reports/attendance-print', [\App\Http\Controllers\ReportPrintController::class, 'attendance'])->name('reports.attendance-print');
+    Route::get('/reports/attendance-people', [\App\Http\Controllers\ReportPrintController::class, 'attendancePeople'])->name('reports.attendance-people');
     Route::get('/reports/leave-requests-print', [\App\Http\Controllers\ReportPrintController::class, 'leaveRequests'])->name('reports.leave-requests-print');
     Route::get('/reports/workorders-print', [\App\Http\Controllers\ReportPrintController::class, 'workorders'])->name('reports.workorders-print');
     Route::get('/reports/consumption-print', [\App\Http\Controllers\ReportPrintController::class, 'consumption'])->name('reports.consumption-print');
-    Route::get('/reports/ppm-print', [\App\Http\Controllers\ReportPrintController::class, 'ppm'])->name('reports.ppm-print');
+    // Inventory (المخزون) — full warehouse sheet; re-imported from the Nova «Supplies» resource
+    Route::get('/inventory/export', [\App\Http\Controllers\InventoryController::class, 'export'])->name('inventory.export');
+    Route::get('/reports/inventory-print', [\App\Http\Controllers\ReportPrintController::class, 'inventory'])->name('reports.inventory-print');
+    Route::get('/reports/ppm-print',[\App\Http\Controllers\ReportPrintController::class, 'ppm'])->name('reports.ppm-print');
 
     // Work Completion Summary (ملخص إنجاز العمل) — editable per-region claim form
     // → "Print All" renders the official نموذج إنجاز العمل PDF.

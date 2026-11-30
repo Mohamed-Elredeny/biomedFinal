@@ -98,9 +98,6 @@ class Finance extends Resource
     public function actions(NovaRequest $request)
     {
         return [
-            new PrintForm1 ,
-            new PrintForm7 ,
-            new PrintForm19 ,
 
 
         ];

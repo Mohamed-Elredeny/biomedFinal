@@ -160,10 +160,9 @@ class ApproveWorkorder extends Action
         // Inside the Central Lab a manager approves for their own section(s)
         // only — the index query already hides the rest, this stops a
         // hand-crafted request from getting past it.
-        if ($sections = $request->user()->labSections()) {
-            if (! in_array($model->labSection(), $sections, true)) {
-                return false;
-            }
+        // Department managers: their own department's requests, nobody else's.
+        if (! $model->isInDepartmentOf($request->user())) {
+            return false;
         }
 
         if ($model->wo_status !== 'New') {

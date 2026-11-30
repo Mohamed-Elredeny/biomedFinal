@@ -14,7 +14,9 @@ class NeedpartPolicy
     public function viewAny(User $user): bool
     {
        // return true ;
-        return $user->hasPermissionTo('viewAnyNeedpart') ;
+        // كبير المهندسين prices the parts (Submit Parts Quotation) — without
+        // this the «Needed Part» list on his own work order answered 403.
+        return $user->hasRole('engineer_manager') || $user->hasPermissionTo('viewAnyNeedpart') ;
     }
 
     /**
@@ -24,7 +26,7 @@ class NeedpartPolicy
     {
        //return true ;
               
-         return $user->hasPermissionTo('viewNeedpart') ;
+         return $user->hasRole('engineer_manager') || $user->hasPermissionTo('viewNeedpart') ;
 
     }
 

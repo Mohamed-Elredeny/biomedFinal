@@ -23,7 +23,27 @@ class ReportPrintController extends Controller
 
         [$query, $scopeLabel] = $this->applyAttendanceScope($query, $user);
 
+        // One person only: `person` = e-{engineer id} | u-{user id}. Applied on
+        // top of the role scope, so it can narrow the report but never widen it.
+        if (preg_match('/^([eu])-(\d+)$/', (string) $request->input('person'), $m)) {
+            if ($m[1] === 'e') {
+                $query->where('engineer_id', (int) $m[2]);
+                $person = \App\Models\Engineer::find((int) $m[2]);
+                $scopeLabel = 'Engineer: ' . ($person?->name_ar ?: $person?->name_en ?: '#' . $m[2]);
+            } else {
+                $query->where('user_id', (int) $m[2])->whereNull('engineer_id');
+                $scopeLabel = 'User: ' . (\App\Models\User::find((int) $m[2])?->name ?: '#' . $m[2]);
+            }
+        }
+
         $attendances = $query->orderBy('date', 'asc')->orderBy('id', 'asc')->get();
+
+        if ($request->input('format') === 'xlsx') {
+            return \Maatwebsite\Excel\Facades\Excel::download(
+                new \App\Exports\AttendanceReportExport($attendances),
+                'attendance-report-' . $label . '.xlsx'
+            );
+        }
 
         $stats = [
             'total'         => $attendances->count(),
@@ -58,6 +78,158 @@ class ReportPrintController extends Controller
         ]);
 
         return $pdf->download('attendance-report-' . $label . '.pdf');
+    }
+
+    /**
+     * Inventory report (تقرير المخزون): every warehouse item with its balance,
+     * what is reserved for approved requests, what came in and went out during
+     * the chosen period, its value, and whether it is low / out / stagnant.
+     * `view` narrows it (all | low | out | stagnant); `format=xlsx` for Excel.
+     */
+    public function inventory(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user && ($user->hasRole('admin') || $user->hasRole('superadmin')), 403);
+        abort_unless(\App\Support\Inventory::ready(), 503, 'Inventory tables are not installed.');
+
+        [$from, $to, $label, $labelPretty] = $this->resolveRange($request);
+        $categories = \App\Support\Inventory::CATEGORIES;
+        $cat = array_key_exists((string) $request->input('cat'), $categories) ? $request->input('cat') : 'all';
+        $views = [
+            'all'      => 'كل الأصناف / All items',
+            'low'      => 'المنخفضة فقط / Low stock only',
+            'out'      => 'غير المتوفرة فقط / Out of stock only',
+            'stagnant' => 'الراكدة فقط / No movement only',
+        ];
+        $view = array_key_exists((string) $request->input('view'), $views) ? $request->input('view') : 'all';
+
+        $moves = \App\Models\SupplyMovement::whereBetween('created_at', [$from, $to])
+            ->selectRaw('supply_id, SUM(CASE WHEN qty > 0 THEN qty ELSE 0 END) as qty_in, SUM(CASE WHEN qty < 0 THEN -qty ELSE 0 END) as qty_out')
+            ->groupBy('supply_id')->get()->keyBy('supply_id');
+        $lastMoves = \App\Models\SupplyMovement::selectRaw('supply_id, MAX(created_at) as last_at')
+            ->groupBy('supply_id')->pluck('last_at', 'supply_id');
+        $reserved = \App\Support\Inventory::reserved();
+
+        $sections = [];
+        $totals = ['items' => 0, 'value' => 0.0, 'in' => 0, 'out' => 0, 'low' => 0, 'out_of_stock' => 0, 'stagnant' => 0];
+
+        $supplies = \App\Models\Supply::query()
+            ->when($cat !== 'all', fn ($q) => $cat === 'general'
+                ? $q->where(fn ($g) => $g->where('category', 'general')->orWhereNull('category'))
+                : $q->where('category', $cat))
+            ->orderBy('category')->orderBy('group_name')->orderBy('name_en')->get();
+
+        foreach ($supplies as $supply) {
+            $qty = (int) $supply->qty;
+            $min = (int) $supply->min_qty;
+            $held = (int) ($reserved[$supply->id] ?? 0);
+            $in = (int) ($moves[$supply->id]->qty_in ?? 0);
+            $out = (int) ($moves[$supply->id]->qty_out ?? 0);
+            // Stagnant: stock sitting on the shelf that nothing touched in the period.
+            $stagnant = $qty > 0 && $in === 0 && $out === 0;
+
+            if ($qty <= 0) {
+                [$status, $class, $kind] = ['غير متوفر', 'out', 'out'];
+            } elseif ($qty <= $min) {
+                [$status, $class, $kind] = ['منخفض', 'low', 'low'];
+            } elseif ($stagnant) {
+                [$status, $class, $kind] = ['راكد', 'muted', 'stagnant'];
+            } else {
+                [$status, $class, $kind] = ['متوفر', 'ok', 'ok'];
+            }
+
+            if ($view === 'stagnant' ? ! $stagnant : ($view !== 'all' && $kind !== $view)) {
+                continue;
+            }
+
+            $value = max(0, $qty) * (float) $supply->price;
+            $key = $supply->category ?: 'general';
+
+            $sections[$key] ??= ['label' => $categories[$key] ?? $key, 'rows' => [], 'value' => 0.0];
+            $sections[$key]['rows'][] = [
+                'name'         => $supply->name_ar && $supply->name_ar !== $supply->name_en ? $supply->name_ar . ' / ' . $supply->name_en : $supply->name_en,
+                'group'        => $supply->category === 'ink' ? null : $supply->group_name,
+                'qty'          => $qty,
+                'reserved'     => $held,
+                'available'    => max(0, $qty - $held),
+                'min'          => $min,
+                'in'           => $in,
+                'out'          => $out,
+                'value'        => $value,
+                'last_move'    => isset($lastMoves[$supply->id]) ? \Carbon\Carbon::parse($lastMoves[$supply->id])->format('Y-m-d') : null,
+                'status'       => $status,
+                'status_class' => $class,
+            ];
+            $sections[$key]['value'] += $value;
+
+            $totals['items']++;
+            $totals['value'] += $value;
+            $totals['in'] += $in;
+            $totals['out'] += $out;
+            $totals['low'] += $kind === 'low' ? 1 : 0;
+            $totals['out_of_stock'] += $kind === 'out' ? 1 : 0;
+            $totals['stagnant'] += $stagnant ? 1 : 0;
+        }
+
+        if ($request->input('format') === 'xlsx') {
+            $rows = [];
+            foreach ($sections as $section) {
+                foreach ($section['rows'] as $row) {
+                    $rows[] = [$section['label'], $row['name'], $row['group'], $row['qty'], $row['reserved'], $row['available'],
+                        $row['min'], $row['in'], $row['out'], round($row['value'], 2), $row['last_move'], $row['status']];
+                }
+            }
+
+            return \Maatwebsite\Excel\Facades\Excel::download(
+                new \App\Exports\ArrayReportExport(
+                    ['Category / الفئة', 'Item / الصنف', 'Group / المجموعة', 'On hand / الرصيد', 'Reserved / محجوز', 'Available / متاح',
+                        'Min / الحد الأدنى', 'In / وارد', 'Out / منصرف', 'Value SAR / القيمة', 'Last movement / آخر حركة', 'Status / الحالة'],
+                    $rows
+                ),
+                'inventory-report-' . $label . '.xlsx'
+            );
+        }
+
+        $pdf = PDF::loadView('reports.inventory-report', [
+            'sections'    => array_values($sections),
+            'totals'      => $totals,
+            'catLabel'    => $cat === 'all' ? 'كل الفئات / All categories' : $categories[$cat],
+            'viewLabel'   => $views[$view],
+            'project'     => Project::first(),
+            'labelPretty' => $labelPretty,
+        ], [], [
+            'title'         => 'Inventory Report',
+            'orientation'   => 'L',
+            'mode'          => 'utf-8',
+            'margin_top'    => 14,
+            'margin_bottom' => 14,
+        ]);
+
+        return $pdf->download('inventory-report-' . $cat . '-' . $label . '.pdf');
+    }
+
+    /**
+     * Who the attendance report can be narrowed to — everyone with attendance
+     * rows inside the requester's own scope. Feeds the picker in the modal.
+     */
+    public function attendancePeople(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user, 403);
+
+        [$query] = $this->applyAttendanceScope(Attendance::query(), $user);
+
+        $pairs = $query->select('engineer_id', 'user_id')->distinct()->get();
+
+        $engineers = \App\Models\Engineer::whereIn('id', $pairs->pluck('engineer_id')->filter()->unique())
+            ->get(['id', 'name_ar', 'name_en'])
+            ->map(fn ($e) => ['id' => 'e-' . $e->id, 'name' => ($e->name_ar ?: $e->name_en) . ' — مهندس']);
+
+        $users = \App\Models\User::whereIn('id', $pairs->whereNull('engineer_id')->pluck('user_id')->filter()->unique())
+            ->get(['id', 'name'])
+            ->map(fn ($u) => ['id' => 'u-' . $u->id, 'name' => $u->name]);
+
+        return response()->json($engineers->concat($users)->sortBy('name')->values());
     }
 
     /**

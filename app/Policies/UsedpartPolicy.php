@@ -13,7 +13,7 @@ class UsedpartPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasPermissionTo('viewAnyUsedpart') ;
+        return $user->hasRole('engineer_manager') || $user->hasPermissionTo('viewAnyUsedpart') ;
 
     }
 
@@ -22,7 +22,7 @@ class UsedpartPolicy
      */
     public function view(User $user, Usedpart $usedpart): bool
     {
-        return $user->hasPermissionTo('viewUsedpart') ;
+        return $user->hasRole('engineer_manager') || $user->hasPermissionTo('viewUsedpart') ;
 
     }
 

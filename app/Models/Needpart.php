@@ -8,7 +8,9 @@ class Needpart extends Model
 {
     protected $guarded = [];
 
-    protected $fillable = ['sparepart_id', 'name_en', 'part_price', 'need_qty', 'total_part_price', 'note', 'workorder_id'];
+    protected $fillable = ['sparepart_id', 'name_en', 'part_price', 'need_qty', 'total_part_price', 'note', 'workorder_id', 'has_tax'];
+
+    protected $casts = ['has_tax' => 'boolean'];
 
     protected static function booted()
     {

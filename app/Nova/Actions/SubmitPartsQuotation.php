@@ -61,10 +61,33 @@ class SubmitPartsQuotation extends Action
                     $lineTotal = $price * $qty;
                     $lineTax = $hasTax ? $lineTotal * 0.15 : 0;
 
+                    $name = trim((string) ($part['name_en'] ?? ''));
+
+                    // A part typed in as «New Part» is added to the spare-parts
+                    // catalogue (or matched to the one already there by name),
+                    // so next time it is simply picked from the list instead of
+                    // being typed again.
+                    if (! $sparepartId && $name !== '') {
+                        $sparepart = Sparepart::whereRaw('LOWER(name_en) = ?', [mb_strtolower($name)])->first()
+                            ?: Sparepart::create([
+                                'name_en' => $name,
+                                'name_ar' => $name,
+                                'price'   => $price,
+                                'qty'     => 0,
+                                'min_qty' => 0,
+                                'unit'    => 'Each',
+                            ]);
+                        $sparepartId = $sparepart->id;
+                    }
+
+                    if ($name === '' && $sparepartId) {
+                        $name = (string) Sparepart::whereKey($sparepartId)->value('name_en');
+                    }
+
                     Needpart::create([
                         'workorder_id' => $workorder->id,
                         'sparepart_id' => $sparepartId,
-                        'name_en' => $part['name_en'] ?? '',
+                        'name_en' => $name,
                         'part_price' => $price,
                         'need_qty' => $qty,
                         'note' => $part['note'] ?? null,
@@ -264,7 +287,7 @@ var opts='<option value="">-- '+L.sel+' --</option><option value="new">+ '+L['ne
 SP.forEach(function(s){opts+='<option value="'+s.id+'">'+E(s.name_en)+'</option>';});
 
 if(EX.length){
-EX.forEach(function(p){P.push({i:ni++,s:String(p.sparepart_id||''),n:p.name_en||'',p:p.part_price||'',q:p.need_qty||1,t:p.note||'',x:p.has_tax||false});});
+EX.forEach(function(p){P.push({i:ni++,s:String(p.sparepart_id||(p.name_en?'new':'')),n:p.name_en||'',p:p.part_price||'',q:p.need_qty||1,t:p.note||'',x:p.has_tax||false});});
 }else{P.push({i:ni++,s:'',n:'',p:'',q:1,t:'',x:false});}
 
 function E(v){return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}

@@ -125,6 +125,15 @@
         var title    = isLeave ? 'تقرير الإجازات والاستئذان' : 'تقرير الحضور والانصراف';
         var subtitle = isLeave ? 'Leave &amp; Permission Report' : 'Attendance Report';
 
+        // Attendance only: narrow the report to one engineer / user.
+        var personSection = isLeave ? '' :
+            '<div style="margin-bottom:18px">' +
+                '<div style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">المهندس / الموظف</div>' +
+                '<select data-person style="width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;font-family:inherit;color:#0f172a;background:#fff">' +
+                    '<option value="">الكل · Everyone</option>' +
+                '</select>' +
+            '</div>';
+
         var typeSection = '';
         if (isLeave) {
             typeSection =
@@ -178,6 +187,7 @@
                 /* Body */
                 '<div style="padding:22px 24px">' +
                     typeSection +
+                    personSection +
 
                     '<div style="margin-bottom:18px">' +
                         '<div style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">فترات سريعة</div>' +
@@ -221,6 +231,11 @@
                             '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>' +
                             'توليد PDF' +
                         '</button>' +
+                        (isLeave ? '' :
+                        '<button type="button" data-generate="xlsx" ' +
+                        'style="display:inline-flex;align-items:center;gap:8px;padding:10px 22px;' +
+                        'background:#15803d;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;' +
+                        'box-shadow:0 2px 6px rgba(0,0,0,0.15)">تصدير Excel</button>') +
                     '</div>' +
                 '</div>' +
             '</div>';
@@ -328,9 +343,24 @@
             if (e.target === modal) closeModal();
         });
 
-        /* Generate */
-        var genBtn = modal.querySelector('[data-generate]');
-        if (genBtn) {
+        /* People picker (attendance) — filled from the requester's own scope */
+        var personEl = modal.querySelector('[data-person]');
+        if (personEl) {
+            fetch('/reports/attendance-people', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                .then(function (r) { return r.ok ? r.json() : []; })
+                .then(function (people) {
+                    (people || []).forEach(function (p) {
+                        var opt = document.createElement('option');
+                        opt.value = p.id;
+                        opt.textContent = p.name;
+                        personEl.appendChild(opt);
+                    });
+                })
+                .catch(function () { /* the report still works for everyone */ });
+        }
+
+        /* Generate (PDF button + Excel button) */
+        modal.querySelectorAll('[data-generate]').forEach(function (genBtn) {
             genBtn.addEventListener('click', function () {
                 var fromEl = modal.querySelector('[data-from]');
                 var toEl = modal.querySelector('[data-to]');
@@ -349,6 +379,12 @@
                 if (kind === 'leave-requests') {
                     params.append('type', activeType || 'all');
                 }
+                if (personEl && personEl.value) {
+                    params.append('person', personEl.value);
+                }
+                if (genBtn.dataset.generate === 'xlsx') {
+                    params.append('format', 'xlsx');
+                }
 
                 var route = (kind === 'leave-requests')
                     ? '/reports/leave-requests-print'
@@ -357,7 +393,7 @@
                 window.open(route + '?' + params.toString(), '_blank');
                 closeModal();
             });
-        }
+        });
 
         setActivePreset('today');
         if (kind === 'leave-requests') setActiveType('all');

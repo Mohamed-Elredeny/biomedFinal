@@ -86,7 +86,7 @@
     <p>رجاء اتخاذ اللازم نحو ذلك وتفريغ البيانات (إن وجدت).</p>
     @if ($notes)<p>ملاحظات: {{ $notes }}</p>@endif
     <p>مع وافر التحية والتقدير لسعادتكم،،،</p>
-    <div class="sign">مدير قسم الدعم الفني</div>
+    <div class="sign">{{ trim((string) optional($project ?? null)->qf_support_title) ?: 'مدير قسم الدعم الفني' }}</div>
 
     <div class="resp">
         <div class="opt"><span class="box">{{ $approval === 'approve' ? '✓' : '' }}</span> نوافق على التاريخ المقترح.</div>

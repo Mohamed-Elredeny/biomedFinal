@@ -258,6 +258,15 @@ class Workorder extends Model
 
                 // V1-030: Auto-set duration timestamps
                 if ($status === 'Closed') {
+                    // Inventory: a Supply order is delivered when it closes, so
+                    // with enforcement on it cannot close while the warehouse
+                    // is short. A rejection also "closes" — that is no delivery.
+                    if ($workorder->type === 'Supply' && $workorder->approval_status !== 'Rejected') {
+                        if ($blocked = \App\Support\Inventory::blockingMessage($workorder)) {
+                            throw new \Exception($blocked);
+                        }
+                    }
+
                     $workorder->closed_at = now();
                     $workorder->closed_by = $workorder->closed_by ?: auth()->id();
                 }
@@ -291,6 +300,55 @@ class Workorder extends Model
                 if ($status === 'Central Engineer Resolved') {
                     $workorder->central_engineer_resolved_at = now();
                 }
+            }
+        });
+    }
+
+    /**
+     * Inventory: stock leaves the warehouse when a Supply order is closed
+     * (delivered) and returns if a closed order is reopened. Runs after the
+     * save so a failed save never moves stock; a ledger problem is logged and
+     * never undoes the close.
+     */
+    protected static function booted()
+    {
+        // Inventory: an order that asks for more than the warehouse holds
+        // raises (or refreshes) a replenishment request for the shortfall.
+        static::saved(function ($workorder) {
+            if ($workorder->type !== 'Supply' || in_array($workorder->wo_status, ['Closed', 'Rejected'], true)) {
+                return;
+            }
+
+            // Approval is when the request starts holding stock, so its
+            // shortfall is measured again at that point.
+            $itemsTouched = $workorder->wasRecentlyCreated
+                || $workorder->wasChanged(['ink_printers', 'gas_items', 'consumable_items', 'other_items', 'approved_at_manager']);
+            if (! $itemsTouched) {
+                return;
+            }
+
+            try {
+                \App\Support\Inventory::requestShortages($workorder);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('Inventory stock request failed for WO ' . $workorder->id . ': ' . $e->getMessage());
+            }
+        });
+
+        static::updated(function ($workorder) {
+            if ($workorder->type !== 'Supply' || ! $workorder->wasChanged('wo_status')) {
+                return;
+            }
+
+            try {
+                if ($workorder->wo_status === 'Closed') {
+                    if ($workorder->approval_status !== 'Rejected') {
+                        \App\Support\Inventory::dispense($workorder);
+                    }
+                } elseif ($workorder->getOriginal('wo_status') === 'Closed') {
+                    \App\Support\Inventory::restore($workorder);
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('Inventory sync failed for WO ' . $workorder->id . ': ' . $e->getMessage());
             }
         });
     }
@@ -411,6 +469,12 @@ class Workorder extends Model
 
 
 
+    /** Extra documents attached at any stage (see AddWorkorderDocument). */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(WorkorderDocument::class);
+    }
+
     public function needparts(): HasMany
     {
         return $this->hasMany(Needpart::class);
@@ -478,6 +542,46 @@ class Workorder extends Model
     }
 
     /**
+     * The `users.specialty` values (departments) a Central-Lab manager answers
+     * for: his own, plus every section an admin granted him. Empty for anyone
+     * who is not a department manager inside the lab.
+     */
+    public static function managedDepartmentsOf(?User $user): array
+    {
+        if (! $user || ! $user->hasRole('manager') || ! $user->isAtCentralLab() || blank($user->specialty)) {
+            return [];
+        }
+
+        $departments = [$user->specialty];
+        foreach ($user->labSections() as $section) {
+            $departments = array_merge($departments, User::specialtiesForSection($section));
+        }
+
+        return array_values(array_unique($departments));
+    }
+
+    /** May this manager approve this request? Mirrors scopeInSectionOf(). */
+    public function isInDepartmentOf(User $manager): bool
+    {
+        $departments = static::managedDepartmentsOf($manager);
+
+        if (! $departments) {
+            // Not a lab department manager — the older section rule applies.
+            $sections = $manager->labSections();
+
+            return ! $sections || in_array($this->labSection(), $sections, true);
+        }
+
+        $requesterDepartment = trim((string) $this->user?->specialty);
+
+        if ($requesterDepartment !== '') {
+            return in_array($requesterDepartment, $departments, true);
+        }
+
+        return in_array($this->equipment?->lab_specialty, $manager->labSections(), true);
+    }
+
+    /**
      * Narrow work orders to the Central-Lab section a viewer belongs to.
      *
      * The approval chain inside the lab runs per SECTION, not per site: the
@@ -496,6 +600,25 @@ class Workorder extends Model
     public function scopeInSectionOf($query, ?User $user)
     {
         $sections = $user?->labSections() ?? [];
+
+        // A Central-Lab department MANAGER approves what HIS OWN people ask for.
+        // The requester's department decides, not the device: a request on a
+        // shared device (a fume hood, a freezer) used to reach every section's
+        // manager, and a support-department manager (الشؤون الإدارية، الطب
+        // الشرعي …) — who owns no lab section — was not narrowed at all and saw
+        // the whole lab. The device rule below is kept only as the fallback for
+        // requests whose requester carries no department (entered by an admin).
+        if ($departments = static::managedDepartmentsOf($user)) {
+            return $query->where(function ($q) use ($departments, $sections) {
+                $q->whereHas('user', fn ($u) => $u->whereIn('specialty', $departments));
+
+                if ($sections) {
+                    $q->orWhere(fn ($orphan) => $orphan
+                        ->whereHas('user', fn ($u) => $u->where(fn ($s) => $s->whereNull('specialty')->orWhere('specialty', '')))
+                        ->whereHas('equipment', fn ($eq) => $eq->whereIn('lab_specialty', $sections)));
+                }
+            });
+        }
 
         if (! $sections) {
             return $query;
@@ -516,6 +639,46 @@ class Workorder extends Model
                     ->whereDoesntHave('equipment')
                     ->whereHas('user', fn ($u) => $u->whereIn('specialty', $specialties)));
         });
+    }
+
+    /**
+     * Everything an admin granted or denied this account on the «إدارة
+     * الصلاحيات» screen, in one scope: work-order types, Supply sub-types, ink
+     * types, zones and Central-Lab sections.
+     *
+     * The per-type Nova resources apply these rules themselves; this is for
+     * every OTHER place work orders are listed or counted (the generic
+     * work-order resource, global search, dashboard cards) — those used to show
+     * a gas-only, two-region engineer manager every region's gas AND ink.
+     *
+     * A no-op for admins and for accounts nobody configured.
+     */
+    public function scopeWithinAccessOf($query, ?User $user)
+    {
+        if (! $user || $user->hasRole('superadmin') || $user->hasRole('admin')) {
+            return $query;
+        }
+
+        if ($user->hasWorkorderAccessConfig()) {
+            $types = array_values(array_filter(User::WORKORDER_TYPES, fn ($type) => $user->canViewWorkorderType($type)));
+            $query->whereIn('type', $types);
+        }
+
+        $subtypes = $user->getAllowedSupplySubtypes();
+        if (array_diff($user->allowedSupplyTypes(), $subtypes)) {
+            $query->where(fn ($q) => $q->where('type', '!=', 'Supply')->orWhereIn('supply_type', $subtypes));
+        }
+
+        $inkTypes = $user->getAllowedInkTypes();
+        if (count($inkTypes) === 1) {
+            $query->where(fn ($q) => $q
+                ->where('type', '!=', 'Supply')
+                ->orWhere('supply_type', '!=', 'ink')
+                ->orWhereNull('supply_type')
+                ->orWhereIn('ink_type', $inkTypes));
+        }
+
+        return $query->inZonesOf($user)->inSectionOf($user);
     }
 
     /**

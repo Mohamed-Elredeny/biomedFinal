@@ -1,0 +1,958 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Setting;
+use App\Models\StockRequest;
+use App\Models\Store;
+use App\Models\Supply;
+use App\Models\SupplyMovement;
+use App\Models\User;
+use App\Models\Workorder;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * The one place that knows how the warehouse (`supplies`) relates to Supply
+ * work orders.
+ *
+ *  - A work order's ink / gas / consumable / other lines are turned into
+ *    warehouse lines by linesFor(); each resolves to exactly one `supplies` row
+ *    through (category, item_key). An item that was never in the warehouse is
+ *    added to it at quantity 0 the first time it is asked for, so nothing can
+ *    be requested "outside" the inventory.
+ *  - Stock leaves the warehouse when the order is CLOSED (delivered) and comes
+ *    back if a closed order is reopened. A rejection also sets wo_status to
+ *    Closed — that is not a delivery and never touches stock.
+ *  - With enforcement on (settings.inventoryEnforce), an order cannot be closed
+ *    while the warehouse is short. With it off the module only keeps count, and
+ *    a balance may go negative to show what was issued without being recorded.
+ *
+ *  - RESERVATION: from the moment a manager approves a request until it is
+ *    closed, what it still needs is held for it. Nothing is written for that —
+ *    reserved() derives it from the open approved orders — so it can never
+ *    drift from them. «Available» everywhere means on hand − reserved.
+ *  - PARTIAL ISSUE: an order may be issued in parts. What has left the
+ *    warehouse for it is the net of its out/return movements per item
+ *    (issuedFor()); closing issues whatever remains.
+ *
+ * Every quantity change goes through move() so the ledger and the balance can
+ * never disagree.
+ */
+class Inventory
+{
+    public const CATEGORIES = [
+        'ink'        => 'أحبار / Ink',
+        'gas'        => 'غازات / Gas',
+        'consumable' => 'مستهلكات / Consumables',
+        'other'      => 'أخرى / Other',
+        'general'    => 'عام / General',
+    ];
+
+    /** value (as stored on the work order) => Arabic name. Mirrors GAS_OPTIONS in gas-items.js. */
+    public const GASES = [
+        'Nitrogen'        => 'نيتروجين',
+        'Liquid Nitrogen' => 'نيتروجين سائل',
+        'Helium'          => 'هيليوم',
+        'Argon'           => 'أرجون',
+        'Oxygen'          => 'أكسجين',
+        'CO2'             => 'ثاني أكسيد الكربون',
+        'Acetylene'       => 'أسيتيلين',
+        'Hydrogen'        => 'هيدروجين',
+        'Zero Air'        => 'هواء صفري',
+        'Mixed Gas'       => 'غاز مخلوط',
+    ];
+
+    /** Arabic value (as stored on the work order) => English name. Mirrors OTHER_ITEMS in gas-items.js. */
+    public const OTHER_ITEMS = [
+        'أكياس نفايات - صغير'                           => 'Waste Bags - Small',
+        'أكياس نفايات - كبير'                           => 'Waste Bags - Large',
+        'ملفات'                                         => 'Files',
+        'حاوية حفظ ملفات بلاستيكية حجم ٢٥٠ لتر'          => 'Plastic File Box 250L',
+        'أظرف صغيرة بيضاء لحفظ كروت عينات دم (١٠٠ ظرف)' => 'White Envelopes for Blood-Sample Cards',
+    ];
+
+    public const INK_COLORS = [
+        'black'   => 'أسود',
+        'cyan'    => 'سماوي',
+        'magenta' => 'أرجواني',
+        'yellow'  => 'أصفر',
+    ];
+
+    /** True while move() is writing — silences the Supply model's own ledger hooks. */
+    public static bool $muted = false;
+
+    private static ?bool $ready = null;
+
+    // ─────────────────────────────────────────────────────────────
+    // State
+    // ─────────────────────────────────────────────────────────────
+
+    /**
+     * Whether the inventory tables exist. deploy.yml never runs `migrate`, so
+     * on the first call after new files land this applies the module's own
+     * migration; if that is not possible everything degrades to "no inventory"
+     * rather than breaking the supply work-order screens.
+     */
+    public static function ready(): bool
+    {
+        if (self::$ready === true) {
+            return true;
+        }
+
+        try {
+            $installed = fn () => Schema::hasColumn('supplies', 'item_key')
+                && Schema::hasTable('supply_movements')
+                && Schema::hasTable('stock_request_items');
+
+            if (! $installed() && ! app()->runningInConsole()) {
+                Artisan::call('migrate', [
+                    '--path'  => 'database/migrations/2026_11_30_000000_add_inventory_to_supplies.php',
+                    '--force' => true,
+                ]);
+            }
+
+            return self::$ready = $installed();
+        } catch (\Throwable $e) {
+            Log::warning('Inventory: schema not available — ' . $e->getMessage());
+
+            return false;
+        }
+    }
+
+    public static function enforced(): bool
+    {
+        if (! self::ready()) {
+            return false;
+        }
+
+        try {
+            return Schema::hasColumn('settings', 'inventoryEnforce')
+                && Setting::query()->value('inventoryEnforce') === 'YES';
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    public static function setEnforced(bool $on): void
+    {
+        $setting = Setting::query()->first() ?: new Setting();
+        $setting->inventoryEnforce = $on ? 'YES' : 'NO';
+        $setting->save();
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Identity
+    // ─────────────────────────────────────────────────────────────
+
+    public static function norm(?string $value): string
+    {
+        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $value)));
+    }
+
+    /** MUST stay in step with stockKey() in public/js/gas-items.js. */
+    public static function keyFor(?string $category, ?string $group, ?string $variant, ?string $nameEn, ?string $nameAr = null): string
+    {
+        $key = match ($category) {
+            'ink'        => self::norm($group) . '|' . self::norm($variant),
+            'consumable' => self::norm($group) . '|' . self::norm($nameEn),
+            'other'      => self::norm($nameAr ?: $nameEn),
+            default      => self::norm($nameEn ?: $nameAr),
+        };
+
+        return mb_substr($key, 0, 191);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Work order → warehouse lines
+    // ─────────────────────────────────────────────────────────────
+
+    /**
+     * The warehouse lines a Supply work order asks for, one per item, with the
+     * quantities of repeated items added together.
+     *
+     * @return array<string, array{category:string,key:string,group:?string,variant:?string,name_en:string,name_ar:string,qty:int}>
+     */
+    public static function linesFor(Workorder $wo): array
+    {
+        if ($wo->type !== 'Supply') {
+            return [];
+        }
+
+        $lines = [];
+        $add = function (string $category, ?string $group, ?string $variant, string $nameEn, string $nameAr, $qty) use (&$lines) {
+            $qty = (int) $qty;
+            if ($qty <= 0 || trim($nameEn . $nameAr) === '') {
+                return;
+            }
+
+            $key = self::keyFor($category, $group, $variant, $nameEn, $nameAr);
+            $id = $category . '|' . $key;
+
+            if (isset($lines[$id])) {
+                $lines[$id]['qty'] += $qty;
+
+                return;
+            }
+
+            $lines[$id] = [
+                'category' => $category,
+                'key'      => $key,
+                'group'    => $group,
+                'variant'  => $variant,
+                'name_en'  => $nameEn,
+                'name_ar'  => $nameAr,
+                'qty'      => $qty,
+            ];
+        };
+
+        switch ($wo->supply_type) {
+            case 'ink':
+                foreach ((array) $wo->ink_printers as $entry) {
+                    $ink = trim((string) ($entry['ink'] ?? ''));
+                    if ($ink === '') {
+                        continue;
+                    }
+
+                    if (! empty($entry['colors']) && is_array($entry['colors'])) {
+                        foreach ($entry['colors'] as $color) {
+                            $c = (string) ($color['color'] ?? '');
+                            $add('ink', $ink, $c, self::inkName($ink, $c, 'en'), self::inkName($ink, $c, 'ar'), $color['qty'] ?? 0);
+                        }
+                    } else {
+                        // Legacy shape: one quantity, optionally extra black.
+                        $add('ink', $ink, '', self::inkName($ink, '', 'en'), self::inkName($ink, '', 'ar'), $entry['qty'] ?? 0);
+                        if (! empty($entry['extra_black'])) {
+                            $add('ink', $ink, 'black', self::inkName($ink, 'black', 'en'), self::inkName($ink, 'black', 'ar'), $entry['extra_black_qty'] ?? 0);
+                        }
+                    }
+                }
+                break;
+
+            case 'gas':
+                foreach ((array) $wo->gas_items as $group) {
+                    foreach ((array) ($group['gases'] ?? []) as $gas) {
+                        $type = trim((string) ($gas['gas_type'] ?? ''));
+                        if ($type !== '') {
+                            $add('gas', null, null, $type, self::GASES[$type] ?? $type, $gas['quantity'] ?? 0);
+                        }
+                    }
+                }
+                break;
+
+            case 'consumable':
+                foreach ((array) $wo->consumable_items as $group) {
+                    $instrument = trim((string) ($group['instrument'] ?? ''));
+                    foreach ((array) ($group['consumables'] ?? []) as $item) {
+                        $name = trim((string) ($item['name'] ?? ''));
+                        if ($name !== '') {
+                            $add('consumable', $instrument, null, $name, $name, $item['quantity'] ?? 0);
+                        }
+                    }
+                }
+                break;
+
+            case 'other':
+                foreach ((array) $wo->other_items as $item) {
+                    $name = trim((string) ($item['name'] ?? ''));
+                    if ($name !== '') {
+                        $add('other', null, null, self::OTHER_ITEMS[$name] ?? $name, $name, $item['quantity'] ?? 0);
+                    }
+                }
+                break;
+        }
+
+        return $lines;
+    }
+
+    private static function inkName(string $ink, string $color, string $lang): string
+    {
+        $prefix = $lang === 'ar' ? 'حبر ' : 'Ink ';
+        if ($color === '') {
+            return $prefix . $ink;
+        }
+
+        $label = $lang === 'ar' ? (self::INK_COLORS[$color] ?? $color) : ucfirst($color);
+
+        return $prefix . $ink . ' — ' . $label;
+    }
+
+    /** The warehouse row behind a line; created at quantity 0 when $create and it does not exist yet. */
+    public static function resolve(array $line, bool $create = true): ?Supply
+    {
+        $supply = Supply::where('category', $line['category'])->where('item_key', $line['key'])->first();
+
+        if ($supply || ! $create) {
+            return $supply;
+        }
+
+        return self::createItem([
+            'category'   => $line['category'],
+            'item_key'   => $line['key'],
+            'group_name' => $line['group'] ?? null,
+            'variant'    => $line['variant'] ?? null,
+            'name_en'    => $line['name_en'],
+            'name_ar'    => $line['name_ar'],
+        ]);
+    }
+
+    /** Creates a warehouse row without an "opening" movement (quantity starts at 0 unless given). */
+    public static function createItem(array $attributes): Supply
+    {
+        $attributes += [
+            'qty'        => 0,
+            'min_qty'    => 0,
+            'price'      => 0,
+            'unit'       => 'Each',
+            'store_id'   => self::storeId(),
+            'created_by' => auth()->id() ?: (User::query()->min('id') ?: 1),
+        ];
+
+        $muted = self::$muted;
+        self::$muted = true;
+        try {
+            return Supply::create($attributes);
+        } finally {
+            self::$muted = $muted;
+        }
+    }
+
+    private static function storeId(): int
+    {
+        $id = Store::query()->min('id');
+        if ($id) {
+            return (int) $id;
+        }
+
+        return (int) Store::create(['name_ar' => 'المخزن الرئيسي', 'name_en' => 'Main Warehouse'])->id;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Availability
+    // ─────────────────────────────────────────────────────────────
+
+    /**
+     * What has actually left the warehouse for this order, per item
+     * (supply_id => quantity). Stock RECEIVED through the order's replenishment
+     * request carries the order's id too, so only out/return movements count.
+     */
+    public static function issuedFor(Workorder $wo): array
+    {
+        if (! self::ready() || ! $wo->exists) {
+            return [];
+        }
+
+        return self::issueMovements($wo)
+            ->selectRaw('supply_id, -SUM(qty) as issued')
+            ->groupBy('supply_id')
+            ->pluck('issued', 'supply_id')
+            ->map(fn ($qty) => max(0, (int) $qty))
+            ->all();
+    }
+
+    private static function issueMovements(Workorder $wo)
+    {
+        return SupplyMovement::where('workorder_id', $wo->id)->whereIn('type', ['out', 'return']);
+    }
+
+    /** Does an order hold a reservation? Approved by its manager, still open. */
+    private static function reserves(Workorder $wo): bool
+    {
+        return $wo->type === 'Supply'
+            && $wo->approved_at_manager !== null
+            && $wo->approval_status !== 'Rejected'
+            && ! in_array($wo->wo_status, ['Closed', 'Rejected'], true);
+    }
+
+    /**
+     * Quantity held for open approved orders, per item (supply_id => qty):
+     * for each such order, what it asked for less what it has already been
+     * issued. Derived on every call — there is no stored figure to go stale.
+     *
+     * @param int|null $exceptWorkorderId leave this order's own claim out
+     */
+    public static function reserved(?int $exceptWorkorderId = null): array
+    {
+        if (! self::ready()) {
+            return [];
+        }
+
+        static $cache = [];
+        $cacheKey = (string) $exceptWorkorderId;
+        if (isset($cache[$cacheKey]) && ! app()->runningInConsole()) {
+            return $cache[$cacheKey];
+        }
+
+        $orders = Workorder::where('type', 'Supply')
+            ->whereNotNull('approved_at_manager')
+            ->where(fn ($q) => $q->whereNull('approval_status')->orWhere('approval_status', '!=', 'Rejected'))
+            ->whereNotIn('wo_status', ['Closed', 'Rejected'])
+            ->when($exceptWorkorderId, fn ($q) => $q->where('id', '!=', $exceptWorkorderId))
+            ->get();
+
+        $issued = SupplyMovement::whereIn('workorder_id', $orders->pluck('id'))
+            ->whereIn('type', ['out', 'return'])
+            ->selectRaw('workorder_id, supply_id, -SUM(qty) as issued')
+            ->groupBy('workorder_id', 'supply_id')
+            ->get()
+            ->groupBy('workorder_id');
+
+        $keys = Supply::whereNotNull('item_key')->get(['id', 'category', 'item_key'])
+            ->mapWithKeys(fn ($s) => [$s->category . '|' . $s->item_key => $s->id])->all();
+
+        $reserved = [];
+        foreach ($orders as $order) {
+            $orderIssued = ($issued[$order->id] ?? collect())->pluck('issued', 'supply_id');
+            foreach (self::linesFor($order) as $id => $line) {
+                $supplyId = $keys[$id] ?? null;
+                if (! $supplyId) {
+                    continue; // never stocked — nothing to hold
+                }
+                $remaining = $line['qty'] - max(0, (int) ($orderIssued[$supplyId] ?? 0));
+                if ($remaining > 0) {
+                    $reserved[$supplyId] = ($reserved[$supplyId] ?? 0) + $remaining;
+                }
+            }
+        }
+
+        return $cache[$cacheKey] = $reserved;
+    }
+
+    /**
+     * Every line of the order: asked for, already issued, still to issue, and
+     * what the warehouse can give it — on hand, less what OTHER approved orders
+     * are holding.
+     *
+     * @return array<int, array{supply_id:?int,name:string,requested:int,issued:int,remaining:int,on_hand:int,available:int,short:bool}>
+     */
+    public static function availability(Workorder $wo): array
+    {
+        if (! self::ready()) {
+            return [];
+        }
+
+        $issued = self::issuedFor($wo);
+        $heldByOthers = self::reserved($wo->exists ? $wo->id : null);
+
+        $rows = [];
+        foreach (self::linesFor($wo) as $line) {
+            $supply = self::resolve($line, false);
+            $onHand = (int) ($supply?->qty ?? 0);
+            $done = $supply ? (int) ($issued[$supply->id] ?? 0) : 0;
+            $remaining = max(0, $line['qty'] - $done);
+            $available = max(0, $onHand - (int) ($supply ? ($heldByOthers[$supply->id] ?? 0) : 0));
+
+            $rows[] = [
+                'supply_id' => $supply?->id,
+                'name'      => $line['name_ar'] !== $line['name_en'] ? $line['name_ar'] . ' / ' . $line['name_en'] : $line['name_en'],
+                'requested' => $line['qty'],
+                'issued'    => $done,
+                'remaining' => $remaining,
+                'on_hand'   => $onHand,
+                'available' => $available,
+                // "Can the rest be handed over right now?" — measured against
+                // what is physically on the shelf.
+                'short'     => $remaining > $onHand,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** Has everything this order asked for left the warehouse? */
+    public static function isDispensed(Workorder $wo): bool
+    {
+        $rows = self::availability($wo);
+
+        return $rows !== [] && array_sum(array_column($rows, 'remaining')) === 0;
+    }
+
+    /** Has anything at all been issued to this order yet? */
+    public static function isPartlyDispensed(Workorder $wo): bool
+    {
+        return array_sum(self::issuedFor($wo)) > 0;
+    }
+
+    /**
+     * Why this order may not be closed right now, or null when it may.
+     * Only ever blocks while enforcement is on.
+     */
+    public static function blockingMessage(Workorder $wo): ?string
+    {
+        if ($wo->type !== 'Supply' || ! self::enforced()) {
+            return null;
+        }
+
+        $short = array_filter(self::availability($wo), fn ($row) => $row['short']);
+        if (! $short) {
+            return null;
+        }
+
+        $parts = array_map(
+            fn ($row) => sprintf('%s (المتبقي للصرف %d — بالمخزن %d)', $row['name'], $row['remaining'], $row['on_hand']),
+            $short
+        );
+
+        return 'لا يمكن إغلاق الطلب — الكمية غير متوفرة في المخزن: ' . implode('، ', $parts)
+            . ' / Not enough stock in the warehouse to close this request.';
+    }
+
+    /**
+     * "category|item_key" => quantity a NEW request could count on (on hand −
+     * reserved), for the request form.
+     */
+    public static function stockMap(): array
+    {
+        if (! self::ready()) {
+            return [];
+        }
+
+        $reserved = self::reserved();
+
+        $map = [];
+        foreach (Supply::whereNotNull('item_key')->get(['id', 'category', 'item_key', 'qty']) as $supply) {
+            $map[$supply->category . '|' . $supply->item_key] = max(0, (int) $supply->qty - (int) ($reserved[$supply->id] ?? 0));
+        }
+
+        return $map;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Movements
+    // ─────────────────────────────────────────────────────────────
+
+    /** Writes the ledger line for a balance that has ALREADY been saved. */
+    public static function record(Supply $supply, int $delta, string $type, ?Workorder $wo = null, ?string $note = null): SupplyMovement
+    {
+        $movement = SupplyMovement::create([
+            'supply_id'     => $supply->id,
+            'type'          => $type,
+            'qty'           => $delta,
+            'balance_after' => (int) $supply->qty,
+            'workorder_id'  => $wo?->id,
+            'user_id'       => auth()->id(),
+            'note'          => $note,
+        ]);
+
+        self::notifyIfLow($supply, (int) $supply->qty - $delta, $type);
+
+        return $movement;
+    }
+
+    /**
+     * Tells the admins when an item drops to its minimum level (or runs out).
+     *
+     * Fires only on the movement that CROSSES the line, so an item sitting
+     * below its minimum does not notify again on every later issue. A
+     * stocktake import is the admin setting hundreds of balances by hand — no
+     * notification storm for that; the low-stock filter on the list covers it.
+     */
+    private static function notifyIfLow(Supply $supply, int $before, string $type): void
+    {
+        if (in_array($type, ['stocktake', 'opening'], true)) {
+            return;
+        }
+
+        $after = (int) $supply->qty;
+        $min = max(0, (int) $supply->min_qty);
+
+        if (! ($before > $min && $after <= $min)) {
+            return;
+        }
+
+        try {
+            $name = $supply->name_ar ?: $supply->name_en;
+            $message = $after <= 0
+                ? "نفد من المخزن: {$name} / Out of stock: {$supply->name_en}"
+                : "وصل للحد الأدنى: {$name} — المتوفر {$after} (الحد الأدنى {$min}) / Low stock: {$supply->name_en}";
+
+            $admins = User::whereHas('roles', fn ($q) => $q->whereIn('name', ['admin', 'superadmin']))->get();
+
+            foreach ($admins as $admin) {
+                $admin->notify(
+                    \Laravel\Nova\Notifications\NovaNotification::make()
+                        ->message($message)
+                        ->action('فتح الصنف / Open item', \Laravel\Nova\URL::remote(url(config('nova.path') . '/resources/supplies/' . $supply->id)))
+                        ->icon('exclamation')
+                        ->type($after <= 0 ? 'error' : 'warning')
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Inventory low-stock notification failed: ' . $e->getMessage());
+        }
+    }
+
+    /** Changes a balance by $delta and writes the matching ledger line, atomically. */
+    public static function move(Supply $supply, int $delta, string $type, ?Workorder $wo = null, ?string $note = null): ?SupplyMovement
+    {
+        if ($delta === 0) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($supply, $delta, $type, $wo, $note) {
+            $locked = Supply::whereKey($supply->id)->lockForUpdate()->firstOrFail();
+            $locked->qty = (int) $locked->qty + $delta;
+
+            $muted = self::$muted;
+            self::$muted = true;
+            try {
+                $locked->save();
+            } finally {
+                self::$muted = $muted;
+            }
+
+            $supply->qty = $locked->qty;
+
+            return self::record($locked, $delta, $type, $wo, $note);
+        });
+    }
+
+    /** Sets a balance to an absolute figure (stocktake). */
+    public static function setQuantity(Supply $supply, int $quantity, string $type = 'stocktake', ?string $note = null): ?SupplyMovement
+    {
+        return self::move($supply, $quantity - (int) $supply->qty, $type, null, $note);
+    }
+
+    /**
+     * Issues an order's items from the warehouse. Safe to call repeatedly: it
+     * only ever issues what the order has not been given yet.
+     *
+     * $partial = false (closing): everything still owed leaves the warehouse.
+     * $partial = true: only what is physically on hand is issued now; the rest
+     * stays owed (and reserved) until stock arrives or the order closes.
+     *
+     * @return int total quantity issued by this call
+     */
+    public static function dispense(Workorder $wo, bool $partial = false): int
+    {
+        if (! self::ready() || $wo->type !== 'Supply') {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($wo, $partial) {
+            $issued = self::issuedFor($wo);
+            $total = 0;
+
+            foreach (self::linesFor($wo) as $line) {
+                $supply = self::resolve($line);
+                $remaining = $line['qty'] - (int) ($issued[$supply->id] ?? 0);
+
+                if ($partial) {
+                    $remaining = min($remaining, max(0, (int) $supply->fresh()->qty));
+                }
+
+                if ($remaining > 0) {
+                    self::move($supply, -$remaining, 'out', $wo, $partial ? 'صرف جزئي / partial issue' : null);
+                    $total += $remaining;
+                }
+            }
+
+            return $total;
+        });
+    }
+
+    /** Puts back whatever a reopened order had taken. */
+    public static function restore(Workorder $wo): void
+    {
+        if (! self::ready() || $wo->type !== 'Supply') {
+            return;
+        }
+
+        $taken = array_filter(self::issuedFor($wo));
+
+        DB::transaction(function () use ($taken, $wo) {
+            foreach ($taken as $supplyId => $qty) {
+                if ($supply = Supply::find($supplyId)) {
+                    self::move($supply, (int) $qty, 'return', $wo, 'إعادة فتح الطلب / order reopened');
+                }
+            }
+        });
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Replenishment requests (طلبات المخزون)
+    // ─────────────────────────────────────────────────────────────
+
+    /**
+     * Raises a replenishment request for whatever this work order needs that
+     * the warehouse cannot cover — one line per short item, for the shortfall.
+     * A work order has at most one open request; its lines are refreshed
+     * rather than duplicated when the order is edited.
+     */
+    public static function requestShortages(Workorder $wo): ?StockRequest
+    {
+        if (! self::ready() || $wo->type !== 'Supply' || self::isDispensed($wo)) {
+            return null;
+        }
+
+        // Short = still to issue, less what the warehouse can give THIS order
+        // (on hand minus what other approved orders are already holding).
+        $issued = self::issuedFor($wo);
+        $heldByOthers = self::reserved($wo->exists ? $wo->id : null);
+
+        $short = [];
+        foreach (self::linesFor($wo) as $line) {
+            $supply = self::resolve($line);
+            $remaining = $line['qty'] - (int) ($issued[$supply->id] ?? 0);
+            $available = max(0, (int) $supply->qty - (int) ($heldByOthers[$supply->id] ?? 0));
+            if ($remaining - $available > 0) {
+                $short[$supply->id] = $remaining - $available;
+            }
+        }
+
+        $open = StockRequest::where('workorder_id', $wo->id)->where('status', 'pending')->first();
+
+        if (! $short) {
+            return $open;
+        }
+
+        return DB::transaction(function () use ($wo, $short, $open) {
+            $request = $open ?: StockRequest::create([
+                'status'       => 'pending',
+                'workorder_id' => $wo->id,
+                'requested_by' => auth()->id(),
+                'note'         => 'تلقائي: نقص في المخزون لأمر العمل رقم ' . $wo->id . ' / auto: shortage for work order ' . $wo->id,
+            ]);
+
+            $request->items()->delete();
+            foreach ($short as $supplyId => $qty) {
+                $request->items()->create(['supply_id' => $supplyId, 'qty_requested' => $qty]);
+            }
+
+            return $request;
+        });
+    }
+
+    /**
+     * Raises a manual replenishment request.
+     *
+     * @param array<int,int> $quantities supply_id => quantity
+     */
+    public static function requestItems(array $quantities, ?string $note = null): ?StockRequest
+    {
+        $quantities = array_filter($quantities, fn ($qty) => (int) $qty > 0);
+        if (! self::ready() || ! $quantities) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($quantities, $note) {
+            $request = StockRequest::create([
+                'status'       => 'pending',
+                'requested_by' => auth()->id(),
+                'note'         => $note,
+            ]);
+
+            foreach ($quantities as $supplyId => $qty) {
+                $request->items()->create(['supply_id' => $supplyId, 'qty_requested' => (int) $qty]);
+            }
+
+            return $request;
+        });
+    }
+
+    /** Books a request's lines into the warehouse and marks it received. */
+    public static function receiveRequest(StockRequest $request): void
+    {
+        if ($request->status === 'received' || $request->status === 'rejected') {
+            return;
+        }
+
+        DB::transaction(function () use ($request) {
+            foreach ($request->items()->with('supply')->get() as $item) {
+                $qty = (int) ($item->qty_received ?? $item->qty_requested);
+                if ($item->supply && $qty > 0) {
+                    self::move($item->supply, $qty, 'in', $request->workorder, 'طلب مخزون رقم ' . $request->id . ' / stock request #' . $request->id);
+                }
+                $item->update(['qty_received' => $qty]);
+            }
+
+            $request->update([
+                'status'      => 'received',
+                'received_by' => auth()->id(),
+                'received_at' => now(),
+                'approved_by' => $request->approved_by ?: auth()->id(),
+                'approved_at' => $request->approved_at ?: now(),
+            ]);
+        });
+    }
+
+    /**
+     * Folds every PENDING replenishment request into one purchase list — a
+     * line per item, quantities added up — so the buyer deals with one request
+     * instead of one per work order. Returns null when there are fewer than two.
+     */
+    public static function consolidateRequests(): ?StockRequest
+    {
+        if (! self::ready()) {
+            return null;
+        }
+
+        $pending = StockRequest::where('status', 'pending')->with('items')->orderBy('id')->get();
+        if ($pending->count() < 2) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($pending) {
+            $totals = [];
+            foreach ($pending as $request) {
+                foreach ($request->items as $item) {
+                    $totals[$item->supply_id] = ($totals[$item->supply_id] ?? 0) + (int) $item->qty_requested;
+                }
+            }
+
+            $workorders = $pending->pluck('workorder_id')->filter()->unique()->values();
+
+            $merged = StockRequest::create([
+                'status'       => 'pending',
+                'requested_by' => auth()->id(),
+                'note'         => 'طلب مجمّع من ' . $pending->count() . ' طلب'
+                    . ($workorders->isNotEmpty() ? ' — أوامر العمل: ' . $workorders->implode('، ') : '')
+                    . ' / consolidated from requests #' . $pending->pluck('id')->implode(', #'),
+            ]);
+
+            foreach ($totals as $supplyId => $qty) {
+                $merged->items()->create(['supply_id' => $supplyId, 'qty_requested' => $qty]);
+            }
+
+            StockRequest::whereIn('id', $pending->pluck('id'))->delete();
+
+            return $merged;
+        });
+    }
+
+    /**
+     * Average monthly consumption per item (supply_id => units/month), from
+     * the Supply work orders CLOSED over the last $months months.
+     */
+    public static function monthlyConsumption(int $months = 6): array
+    {
+        if (! self::ready()) {
+            return [];
+        }
+
+        $months = max(1, $months);
+        $keys = Supply::whereNotNull('item_key')->get(['id', 'category', 'item_key'])
+            ->mapWithKeys(fn ($s) => [$s->category . '|' . $s->item_key => $s->id])->all();
+
+        $totals = [];
+        Workorder::where('type', 'Supply')
+            ->where('wo_status', 'Closed')
+            ->where(fn ($q) => $q->whereNull('approval_status')->orWhere('approval_status', '!=', 'Rejected'))
+            ->where('closed_at', '>=', now()->subMonths($months))
+            ->chunkById(200, function ($orders) use (&$totals, $keys) {
+                foreach ($orders as $order) {
+                    foreach (self::linesFor($order) as $id => $line) {
+                        if (isset($keys[$id])) {
+                            $totals[$keys[$id]] = ($totals[$keys[$id]] ?? 0) + $line['qty'];
+                        }
+                    }
+                }
+            });
+
+        return array_map(fn ($total) => round($total / $months, 2), $totals);
+    }
+
+    /**
+     * Sets min_qty from real consumption: (monthly average × months of cover),
+     * rounded up. Items with no consumption in the window are left alone.
+     *
+     * @return int items changed
+     */
+    public static function applySuggestedMinimums(int $months = 6, float $coverMonths = 1, bool $overwrite = false): int
+    {
+        $changed = 0;
+
+        foreach (self::monthlyConsumption($months) as $supplyId => $monthly) {
+            $suggested = (int) ceil($monthly * $coverMonths);
+            $supply = Supply::find($supplyId);
+
+            if (! $supply || $suggested <= 0 || (! $overwrite && (int) $supply->min_qty > 0) || (int) $supply->min_qty === $suggested) {
+                continue;
+            }
+
+            $muted = self::$muted;
+            self::$muted = true;
+            try {
+                $supply->min_qty = $suggested;
+                $supply->save();
+            } finally {
+                self::$muted = $muted;
+            }
+            $changed++;
+        }
+
+        return $changed;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Catalogue
+    // ─────────────────────────────────────────────────────────────
+
+    /**
+     * Makes sure every item the request form can offer has a warehouse row
+     * (quantity 0 until the admin imports the real figures). Idempotent.
+     *
+     * @return int rows created
+     */
+    public static function seedCatalog(): int
+    {
+        if (! self::ready()) {
+            return 0;
+        }
+
+        $lines = [];
+
+        // printer => cartridge. Many printers share one cartridge.
+        foreach (array_unique(array_values(\App\Nova\SupplyWorkorder::PRINTER_CARTRIDGES)) as $ink) {
+            $ink = trim((string) $ink);
+            if ($ink === '') {
+                continue;
+            }
+            // A colour set is stocked per colour; a single cartridge is black.
+            $colors = stripos($ink, 'set') !== false ? array_keys(self::INK_COLORS) : ['black'];
+            foreach ($colors as $color) {
+                $lines[] = ['ink', $ink, $color, self::inkName($ink, $color, 'en'), self::inkName($ink, $color, 'ar')];
+            }
+        }
+
+        foreach (self::GASES as $gas => $arabic) {
+            $lines[] = ['gas', null, null, $gas, $arabic];
+        }
+
+        foreach (\App\Nova\SupplyWorkorder::CONSUMABLE_INSTRUMENTS as $instrument => $items) {
+            foreach ($items as $name) {
+                $lines[] = ['consumable', $instrument, null, $name, $name];
+            }
+        }
+
+        foreach (self::OTHER_ITEMS as $arabic => $english) {
+            $lines[] = ['other', null, null, $english, $arabic];
+        }
+
+        $existing = Supply::whereNotNull('item_key')->get(['category', 'item_key'])
+            ->mapWithKeys(fn ($s) => [$s->category . '|' . $s->item_key => true])->all();
+
+        $created = 0;
+        foreach ($lines as [$category, $group, $variant, $nameEn, $nameAr]) {
+            $key = self::keyFor($category, $group, $variant, $nameEn, $nameAr);
+            if (isset($existing[$category . '|' . $key])) {
+                continue;
+            }
+            $existing[$category . '|' . $key] = true;
+
+            self::createItem([
+                'category'   => $category,
+                'item_key'   => $key,
+                'group_name' => $group,
+                'variant'    => $variant,
+                'name_en'    => mb_substr($nameEn, 0, 255),
+                'name_ar'    => mb_substr($nameAr, 0, 255),
+            ]);
+            $created++;
+        }
+
+        return $created;
+    }
+}

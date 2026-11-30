@@ -19,7 +19,7 @@
         .page-head h1 { font-size: 20px; font-weight: 800; color: var(--ink); display: flex; align-items: center; gap: 8px; }
         .page-head p { font-size: 13px; color: var(--muted); margin-top: 3px; }
 
-        .tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 20px; }
+        .tabs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-bottom: 20px; }
         .tab { border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: 15px 12px; text-align: center; cursor: pointer; transition: all .18s; user-select: none; }
         .tab:hover { border-color: #93c5fd; }
         .tab.active { border-color: var(--brand); background: #eff6ff; box-shadow: 0 6px 18px rgba(30,64,175,.16); }
@@ -91,6 +91,9 @@
             <div class="tab" data-report="consumption" onclick="selectReport(this)">
                 <span class="ico">⛽</span><span class="lbl">الاستهلاك</span><div class="sub">Consumption</div>
             </div>
+            <div class="tab" data-report="inventory" onclick="selectReport(this)">
+                <span class="ico">📦</span><span class="lbl">المخزون</span><div class="sub">Inventory</div>
+            </div>
             <div class="tab" data-report="engineers" onclick="selectReport(this)">
                 <span class="ico">👷</span><span class="lbl">أداء المهندسين</span><div class="sub">Engineers</div>
             </div>
@@ -147,6 +150,17 @@
                         <option value="gas">الغازات / Gas</option>
                         <option value="ink">الأحبار / Ink</option>
                         <option value="consumable">المستهلكات / Consumables</option>
+                        <option value="other">أخرى / Other</option>
+                    </select>
+                </div>
+
+                <div class="field hidden" data-filter="inv_view">
+                    <label for="inv_view">عرض / Show</label>
+                    <select id="inv_view">
+                        <option value="all">كل الأصناف / All items</option>
+                        <option value="low">المنخفضة فقط / Low stock</option>
+                        <option value="out">غير المتوفرة فقط / Out of stock</option>
+                        <option value="stagnant">الراكدة فقط / No movement</option>
                     </select>
                 </div>
 
@@ -199,6 +213,7 @@
 
             <div class="actions">
                 <button type="button" class="btn btn-primary" onclick="generate()">📄 عرض التقرير / Generate PDF</button>
+                <button type="button" class="btn btn-primary hidden" id="xlsxBtn" style="background:#15803d" onclick="openReport(buildUrl(currentReport, { format: 'xlsx' }))">📊 تصدير Excel</button>
             </div>
             <div class="note">سيُفتح التقرير في تبويب جديد بصيغة PDF · The report opens in a new tab as PDF.</div>
         </div>
@@ -237,6 +252,7 @@
             equipment:   ['zone', 'eq_status', 'warranty'],
             consumables: ['date'],
             consumption: ['date', 'zone', 'cat'],
+            inventory:   ['date', 'cat', 'inv_view'],
             engineers:   ['date', 'zone'],
         };
         let currentReport = 'workorders';
@@ -250,6 +266,9 @@
         function applyVisibility() {
             const shown = FILTERS[currentReport] || [];
             document.querySelectorAll('[data-filter]').forEach(f => f.classList.toggle('hidden', !shown.includes(f.dataset.filter)));
+            // Excel is offered where the report has an Excel twin.
+            const xlsx = document.getElementById('xlsxBtn');
+            if (xlsx) xlsx.classList.toggle('hidden', currentReport !== 'inventory');
         }
         function setQuick(type, el) {
             document.querySelectorAll('.quick-dates .chip').forEach(c => c.classList.remove('active'));
@@ -295,6 +314,13 @@
                 p.set('cat', overrides.cat ?? val('cat'));
                 if (site) p.set('site_id', site);
                 return '/reports/consumption-print?' + p.toString();
+            }
+            if (report === 'inventory') {
+                p.set('from', from); p.set('to', to);
+                p.set('cat', overrides.cat ?? val('cat'));
+                p.set('view', overrides.view ?? val('inv_view'));
+                if (overrides.format) p.set('format', overrides.format);
+                return '/reports/inventory-print?' + p.toString();
             }
             if (report === 'ppm') {
                 p.set('from', from); p.set('to', to);

@@ -3,6 +3,15 @@
 namespace App\Nova;
 
 use App\Nova\Actions\DownloadPdf;
+use App\Nova\Actions\ExportInventory;
+use App\Nova\Actions\ImportInventory;
+use App\Nova\Actions\ReceiveInventory;
+use App\Nova\Actions\RequestStock;
+use App\Nova\Actions\ToggleInventoryEnforcement;
+use App\Nova\Filters\InventoryCategory;
+use App\Nova\Filters\InventoryStockStatus;
+use App\Support\Inventory;
+use Laravel\Nova\Fields\HasMany;
 use Illuminate\Http\Request;
 use Laravel\Nova\Fields\Badge;
 use Laravel\Nova\Fields\BelongsTo;
@@ -27,7 +36,7 @@ class Supply extends Resource
 
     public static function label()
     {
-        return __('Supplies');
+        return 'المخزون / Inventory';
     }
 
     /**
@@ -37,7 +46,7 @@ class Supply extends Resource
      */
     public static function singularLabel()
     {
-        return __('Supply');
+        return 'صنف مخزون / Inventory item';
     }
 
 
@@ -60,6 +69,8 @@ class Supply extends Resource
     public static $search = [
         'name_en',
         'name_ar',
+        'group_name',
+        'part_number',
     ];
 
 
@@ -121,6 +132,33 @@ class Supply extends Resource
             //     ->sortable()->filterable()
             //     ->exceptOnForms(),
 
+            Select::make('الفئة / Category', 'category')
+                ->options(Inventory::CATEGORIES)
+                ->displayUsingLabels()
+                ->default('general')
+                ->sortable()
+                ->rules('required')
+                // The category is part of the item's identity — fixed once created.
+                ->readonly(fn (NovaRequest $r) => $r->isUpdateOrUpdateAttachedRequest()),
+
+            Text::make('المجموعة (خرطوشة الحبر / الجهاز) / Group', 'group_name')
+                ->sortable()
+                ->help('للأحبار: موديل الخرطوشة كما في طلب التوريد، للمستهلكات: اسم الجهاز / ink: cartridge model, consumables: instrument')
+                ->readonly(fn (NovaRequest $r) => $r->isUpdateOrUpdateAttachedRequest()),
+
+            Select::make('اللون / Variant', 'variant')
+                ->options([
+                    'black' => 'أسود / Black',
+                    'cyan' => 'سماوي / Cyan',
+                    'magenta' => 'أرجواني / Magenta',
+                    'yellow' => 'أصفر / Yellow',
+                ])
+                ->displayUsingLabels()
+                ->nullable()
+                ->hideFromIndex()
+                ->help('للأحبار فقط / ink only')
+                ->readonly(fn (NovaRequest $r) => $r->isUpdateOrUpdateAttachedRequest()),
+
             Text::make(__('Supply Name En'), 'name_en')
                 ->sortable()->filterable()
                 ->rules('required', 'max:255'),
@@ -138,12 +176,26 @@ class Supply extends Resource
             // ->rules('required', 'max:255'),
             Number::make(__('Available Qty'), 'qty')->filterable()->rules('required')->sortable()->min(0),
 
+            // Held for approved, still-open requests (derived, never stored).
+            Number::make('محجوز / Reserved', function () {
+                return (int) (Inventory::reserved()[$this->resource->id] ?? 0);
+            })->exceptOnForms(),
+
+            Number::make('متاح / Available', function () {
+                return max(0, (int) $this->resource->qty - (int) (Inventory::reserved()[$this->resource->id] ?? 0));
+            })->exceptOnForms(),
+
             Number::make(__('Min Qty'), 'min_qty')->filterable()->rules('required')->min(0)->hideFromIndex(),
 
             Number::make(__('Supply Price'), 'price')->filterable()->rules('required')->min(0)->sortable(), //->rules('required')
             Select::make(__('Unit'), 'unit')->options([
                 'Each' => 'Each',
-            ])->withMeta(['value' => 'Each'])->rules('required'),
+                'Box' => 'Box',
+                'Pack' => 'Pack',
+                'Cylinder' => 'Cylinder',
+                'Liter' => 'Liter',
+                'Kit' => 'Kit',
+            ])->default('Each')->rules('required')->hideFromIndex(),
 
             Text::make(__('Supply Location'), 'location')->filterable(),
 
@@ -159,6 +211,9 @@ class Supply extends Resource
                     Number::make(__('Price'), 'price')->required(),
                 ];
             })->required(),
+
+            // Every change to this item's balance, newest first.
+            HasMany::make('حركة الصنف / Movements', 'movements', SupplyMovement::class),
 
         ];
 
@@ -184,7 +239,10 @@ class Supply extends Resource
      */
     public function filters(NovaRequest $request)
     {
-        return [];
+        return [
+            new InventoryCategory,
+            new InventoryStockStatus,
+        ];
     }
 
     /**
@@ -206,7 +264,16 @@ class Supply extends Resource
      */
     public function actions(NovaRequest $request)
     {
+        $isAdmin = fn ($r) => (bool) ($r->user()?->hasRole('admin') || $r->user()?->hasRole('superadmin'));
+
         return [
+            // Stocktake round-trip: export → fill in the real quantities → import.
+            (new ExportInventory)->standalone()->canSee($isAdmin)->canRun($isAdmin),
+            (new ImportInventory)->standalone()->canSee($isAdmin)->canRun($isAdmin),
+            (new ToggleInventoryEnforcement)->standalone()->canSee($isAdmin)->canRun($isAdmin),
+            (new \App\Nova\Actions\SuggestInventoryMinimums)->standalone()->canSee($isAdmin)->canRun($isAdmin),
+            (new ReceiveInventory)->canSee($isAdmin)->canRun($isAdmin),
+            (new RequestStock)->canSee($isAdmin)->canRun($isAdmin),
             (new DownloadExcel)->withHeadings()->except('image'),
             new DownloadPdf,
         ];

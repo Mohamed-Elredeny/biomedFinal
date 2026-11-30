@@ -71,7 +71,7 @@ class Needpart extends Resource
 
             Text::make(__('Part Name'), 'name_en')
                 ->sortable()
-                ->rules('max:255')
+                ->rules('nullable', 'required_without:sparepart', 'max:255')
                 ->help(__('Auto-filled when selecting a spare part')),
 
             Number::make(__('Unit Price'), 'part_price')
@@ -139,6 +139,8 @@ class Needpart extends Resource
      */
     public function actions(NovaRequest $request)
     {
-        return [];
+        return [
+            (new \Maatwebsite\LaravelNovaExcel\Actions\DownloadExcel)->withHeadings()->withName('تصدير Excel / Export Excel'),
+        ];
     }
 }

@@ -25,6 +25,10 @@ class CloseWorkorderRequest extends Action
         $user = request()->user();
 
         foreach ($models as $workorder) {
+            if ($blocked = \App\Support\Inventory::blockingMessage($workorder)) {
+                return Action::danger($blocked);
+            }
+
             $data = [
                 'wo_status' => 'Closed',
                 'closed_at' => now(),
@@ -32,11 +36,27 @@ class CloseWorkorderRequest extends Action
                 'engineer_comment' => $fields->close_note ?: $workorder->engineer_comment,
             ];
 
+            // Corrective: the engineering side only FINISHES the job. The order
+            // then waits as «Complete» for the requester to confirm and close
+            // (CloseByRequester).
+            if ($workorder->type === 'Corrective') {
+                $data = [
+                    'wo_status' => 'Complete',
+                    'wo_finish' => $workorder->wo_finish ?: now(),
+                    'repair' => $workorder->repair ?: ($fields->close_note ?: $workorder->engineer_comment ?: 'تم الإصلاح / Repair completed'),
+                    'engineer_comment' => $fields->close_note ?: $workorder->engineer_comment,
+                ];
+            }
+
             if ($fields->shipping_bill) {
                 $data['shipping_bill'] = $fields->shipping_bill;
             }
 
             $workorder->update($data);
+        }
+
+        if ($models->first()?->type === 'Corrective') {
+            return Action::message('تم إنهاء الإصلاح — بانتظار تأكيد وإغلاق مقدم الطلب / Completed — awaiting the requester to close.');
         }
 
         return Action::message(__('Workorder closed successfully.'));
@@ -83,6 +103,10 @@ class CloseWorkorderRequest extends Action
         // engineer resolved it (zone_engineer_resolved_at). Without this the
         // EM-resolved-no-parts case (status 'In Process') had no Close action.
         if (in_array($model->type, ['Corrective', 'PPM'])) {
+            if (in_array($model->wo_status, ['Complete', 'Closed'], true)) {
+                return false; // already finished — a corrective order now waits for its requester
+            }
+
             return $model->wo_status === 'Parts Installed'
                 || $model->central_engineer_resolved_at !== null
                 || $model->zone_engineer_resolved_at !== null;

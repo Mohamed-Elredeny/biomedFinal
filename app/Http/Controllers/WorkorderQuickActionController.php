@@ -15,6 +15,11 @@ class WorkorderQuickActionController extends Controller
             if ($workorder->approval_status !== 'Pending') {
                 return response()->json(['error' => __('This workorder has already been approved.')], 422);
             }
+            // Same rule as the Nova action: a Central-Lab department manager
+            // approves only what his own department requested.
+            if (! $workorder->isInDepartmentOf($user)) {
+                return response()->json(['error' => __('Not authorized.')], 403);
+            }
             $workorder->approval_status = 'Manager Approved';
             $workorder->approved_by_manager = $user->id;
             $workorder->approved_at_manager = now();

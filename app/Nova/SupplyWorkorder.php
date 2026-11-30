@@ -50,7 +50,7 @@ class SupplyWorkorder extends Resource
     public static $perPageOptions = [20, 50, 100];
     public static $search = ['id', 'no'];
 
-    private const PRINTER_CARTRIDGES = [
+    public const PRINTER_CARTRIDGES = [
         'Hp Printer M553' => '(508A SET)',
         'Hp Printer M551' => '(507A SET)',
         'Hp Printer M281' => '(203A SET)',
@@ -156,7 +156,7 @@ class SupplyWorkorder extends Resource
         'CANON sensys LBP5050' => '(716 Set)',
     ];
 
-    private const CONSUMABLE_INSTRUMENTS = [
+    public const CONSUMABLE_INSTRUMENTS = [
         '3500 Genetic Analyzer' => [
             'FITMENT,W/CHECK VALVE',
             'CAPILLARY ARRAY 24-CAP 36CM RUO',
@@ -638,6 +638,11 @@ class SupplyWorkorder extends Resource
         // grant someone several sections.
         $html .= '<input type="hidden" id="lab_sections" value="'
             . htmlspecialchars(json_encode($scopeUser?->labSections() ?? []), ENT_QUOTES, 'UTF-8') . '">';
+        // Warehouse balances ("category|item_key" => qty) so the form can show
+        // what is available next to each item. Empty until the inventory
+        // tables exist — gas-items.js then shows nothing.
+        $html .= '<input type="hidden" id="inventory_stock" value="'
+            . htmlspecialchars(json_encode((object) \App\Support\Inventory::stockMap(), JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') . '">';
         $html .= '<div id="gas-items-dynamic-container" style="display:none;" data-equipment="' . $equipmentJson . '"></div>';
         $html .= '<div id="ink-printers-container" style="display:none;"></div>';
         $html .= '<div id="consumable-items-container" style="display:none;"></div>';
@@ -844,6 +849,64 @@ CSS;
         $html .= '</div>' . self::fullWidthScript();
 
         return $html;
+    }
+
+    /** Requested / issued / still owed / in stock, line by line (detail view). */
+    protected function renderInventoryAvailability(): string
+    {
+        $wo = $this->resource;
+        $rows = $wo ? \App\Support\Inventory::availability($wo) : [];
+        if (! $rows) {
+            return '<span style="color:#9ca3af">—</span>';
+        }
+
+        $done = array_sum(array_column($rows, 'remaining')) === 0;
+        $partly = ! $done && array_sum(array_column($rows, 'issued')) > 0;
+        $reserving = $wo->approved_at_manager && ! in_array($wo->wo_status, ['Closed', 'Rejected'], true);
+
+        $th = 'padding:8px 10px;text-align:start;font-size:12px;border-bottom:1px solid rgba(148,163,184,.35)';
+        $td = 'padding:8px 10px;font-size:13px;border-bottom:1px solid rgba(148,163,184,.18)';
+
+        $headline = $done
+            ? 'تم صرف كل الأصناف من المخزن / Fully issued'
+            : ($partly
+                ? 'صُرف جزء من الطلب — الباقي يُصرف عند توفره أو عند الإغلاق / Partly issued'
+                : ($reserving
+                    ? 'الكمية محجوزة لهذا الطلب — تُخصم عند الصرف أو الإغلاق / Reserved for this request'
+                    : 'لم يُعتمد بعد — لا حجز حتى اعتماد المدير / Not approved yet — nothing reserved'));
+
+        $html = '<div style="margin-bottom:8px;font-size:12px;font-weight:600;color:' . ($done ? '#10b981' : '#f59e0b') . '">' . $headline
+            . (\App\Support\Inventory::enforced() ? '' : ' <span style="color:#9ca3af;font-weight:400">(إلزام المخزون غير مفعّل / enforcement off)</span>')
+            . '</div>';
+        $html .= '<table style="width:100%;border-collapse:collapse"><thead><tr>'
+            . '<th style="' . $th . '">الصنف / Item</th>'
+            . '<th style="' . $th . '">المطلوب / Requested</th>'
+            . '<th style="' . $th . '">المصروف / Issued</th>'
+            . '<th style="' . $th . '">المتبقي / Remaining</th>'
+            . '<th style="' . $th . '">بالمخزن / On hand</th>'
+            . '<th style="' . $th . '">الحالة / Status</th></tr></thead><tbody>';
+
+        foreach ($rows as $row) {
+            if ($row['remaining'] === 0) {
+                [$label, $color] = ['تم الصرف / Issued', '#10b981'];
+            } elseif ($row['short']) {
+                [$label, $color] = ['غير كافٍ / Short', '#ef4444'];
+            } elseif ($row['remaining'] > $row['available']) {
+                // On the shelf, but other approved requests are holding part of it.
+                [$label, $color] = ['متوفر — محجوز جزء منه لطلبات أخرى / On hand, partly held', '#f59e0b'];
+            } else {
+                [$label, $color] = ['متوفر / Available', '#10b981'];
+            }
+
+            $html .= '<tr><td style="' . $td . '">' . e($row['name']) . '</td>'
+                . '<td style="' . $td . '">' . $row['requested'] . '</td>'
+                . '<td style="' . $td . '">' . $row['issued'] . '</td>'
+                . '<td style="' . $td . ';font-weight:600">' . $row['remaining'] . '</td>'
+                . '<td style="' . $td . ';font-weight:600;color:' . ($row['on_hand'] <= 0 ? '#ef4444' : 'inherit') . '">' . $row['on_hand'] . '</td>'
+                . '<td style="' . $td . ';font-weight:600;color:' . $color . '">' . $label . '</td></tr>';
+        }
+
+        return $html . '</tbody></table>';
     }
 
     private function cell(string $label, $value, bool $rawHtml = false): string
@@ -1346,6 +1409,16 @@ CSS;
                     ->canSee(fn($r) => !empty($this->resource->shipping_bill)),
             ]),
 
+            // ══════════════════════════════════════
+            // DETAIL VIEW — WAREHOUSE AVAILABILITY
+            // ══════════════════════════════════════
+            new Panel(__('Inventory') . ' / المخزون', [
+                Text::make(' ', function () {
+                    return $this->renderInventoryAvailability();
+                })->asHtml()->onlyOnDetail()
+                    ->canSee(fn($r) => $r->user()?->hasRole('admin') || $r->user()?->hasRole('superadmin') || $r->user()?->hasRole('engineer_manager')),
+            ]),
+
             // ── RELATED DATA ──
             new Panel(__('Used Supplies'), [
                 HasOne::make(__('Takesupply'), 'takesupply', Takesupply::class)->hideWhenCreating(),
@@ -1379,7 +1452,9 @@ CSS;
             (new ConfirmWorkorder),
             (new ApproveWorkorder),
             (new RejectWorkorder),
-            (new WorkorderExport),
+            (new WorkorderExport)->withName('تصدير Excel / Export Excel'),
+            (new WorkorderExport)->withWriterType(\Maatwebsite\Excel\Excel::CSV)->withFilename('workorders.csv')->withName('تصدير CSV / Export CSV'),
+            (new \App\Nova\Actions\DownloadPdf)->withName('تصدير PDF / Export PDF'),
             (new ChangeWorkorderStatus),
             (new ChangeWorkorderEngineer),
             (new EscalateToEngineerManager),
@@ -1387,6 +1462,7 @@ CSS;
             (new RejectByEngineerManager),
             (new EngineerManagerResolve),
             (new ResumeFromHold),
+            (new \App\Nova\Actions\PartialIssueSupply),
             (new CloseWorkorderRequest),
         ];
     }

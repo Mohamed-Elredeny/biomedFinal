@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    console.log('[Gas JS] Script loaded v43-saving-event');
+    console.log('[Gas JS] Script loaded v44-inventory');
 
     // ======================
     // CONFIGURATION
@@ -335,12 +335,69 @@
         return null;
     }
 
-    function buildSelectOptions(items, selectedValue, placeholder) {
+    // ----- Inventory (المخزون) -----
+    // Warehouse balances published by SupplyWorkorder::buildDynamicContainers()
+    // as { "category|item_key": qty }. null = inventory not installed → the
+    // form shows no availability at all.
+    var stockCache = null;
+    function stockMap() {
+        var el = document.getElementById('inventory_stock');
+        if (!el || !el.value) return null;
+        if (stockCache && stockCache.raw === el.value) return stockCache.map;
+        try {
+            var parsed = JSON.parse(el.value);
+            stockCache = { raw: el.value, map: parsed };
+            return parsed;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function stockNorm(value) {
+        return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+    // MUST stay in step with App\Support\Inventory::keyFor().
+    function stockKey(category, group, variant, name) {
+        if (category === 'ink') return 'ink|' + stockNorm(group) + '|' + stockNorm(variant);
+        if (category === 'consumable') return 'consumable|' + stockNorm(group) + '|' + stockNorm(name);
+        return category + '|' + stockNorm(name);
+    }
+
+    // Quantity in the warehouse, or null when unknown (inventory not installed).
+    // An item the warehouse has never held counts as 0.
+    function stockQty(category, group, variant, name) {
+        var map = stockMap();
+        if (!map || Array.isArray(map)) return null;
+        var qty = map[stockKey(category, group, variant, name)];
+        return typeof qty === 'number' ? qty : 0;
+    }
+
+    // " (المتوفر: N)" for a <select> option label.
+    function stockSuffix(category, group, variant, name) {
+        var qty = stockQty(category, group, variant, name);
+        if (qty === null) return '';
+        return qty > 0 ? ' — المتوفر: ' + qty : ' — غير متوفر بالمخزن';
+    }
+
+    // Coloured pill for a chosen row.
+    function stockBadge(category, group, variant, name) {
+        var qty = stockQty(category, group, variant, name);
+        if (qty === null) return '';
+        var ok = qty > 0;
+        return '<span title="رصيد المخزن / Warehouse stock" style="flex:0 0 auto;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap;'
+            + 'background:' + (ok ? 'rgba(16,185,129,.15)' : 'rgba(239,68,68,.15)') + ';color:' + (ok ? '#10b981' : '#ef4444') + ';">'
+            + (ok ? 'المتوفر: ' + qty : 'غير متوفر بالمخزن') + '</span>';
+    }
+
+    // suffixFor(value) -> text appended to each option's label (optional).
+    function buildSelectOptions(items, selectedValue, placeholder, suffixFor) {
         var html = '<option value="">' + (placeholder || '-- اختر --') + '</option>';
         for (var i = 0; i < items.length; i++) {
             var item = items[i];
             var value = typeof item === 'object' ? item.value : item;
             var label = typeof item === 'object' ? item.label : item;
+            if (suffixFor) label += suffixFor(value);
             html += '<option value="' + value + '"' + (selectedValue === value ? ' selected' : '') + '>' + label + '</option>';
         }
         return html;
@@ -468,7 +525,7 @@
             var gas = item.gases[j];
             html += '<div style="display:flex;gap:8px;margin-bottom:8px;align-items:center;" data-gas-index="' + j + '">';
             html += '<select data-gas-select style="flex:2;padding:8px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);font-size:12px;" onchange="window.updateGasType(' + index + ',' + j + ',this.value)">';
-            html += buildSelectOptions(GAS_OPTIONS, gas.gas_type, '-- اختر الغاز --');
+            html += buildSelectOptions(GAS_OPTIONS, gas.gas_type, '-- اختر الغاز --', function (v) { return stockSuffix('gas', null, null, v); });
             html += '</select>';
             html += '<input type="number" value="' + (gas.quantity || '') + '" min="1" placeholder="الكمية" style="width:80px;padding:8px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);text-align:center;font-size:12px;" onchange="window.updateGasQty(' + index + ',' + j + ',this.value)">';
             html += '<button type="button" onclick="window.removeGasFromEquipment(' + index + ',' + j + ')" style="background:#dc2626;color:#fff;border:none;width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:14px;">✕</button>';
@@ -603,6 +660,7 @@
                     html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;background:var(--panel-bg);border-radius:6px;padding:8px 10px;">';
                     html += '<span style="width:16px;height:16px;border-radius:4px;flex:0 0 auto;background:' + meta.hex + ';border:1px solid rgba(0,0,0,.25);"></span>';
                     html += '<span style="flex:1;color:var(--panel-text);font-size:13px;font-weight:600;">' + meta.ar + ' / ' + meta.en + '</span>';
+                    html += stockBadge('ink', item.ink, chosen[k].color, null);
                     html += '<label style="color:var(--panel-text-muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px;">الكمية / Qty</label>';
                     html += '<input type="number" value="' + (chosen[k].qty || 1) + '" min="1" style="width:80px;padding:8px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);text-align:center;font-size:13px;font-weight:600;" onchange="window.updateInkColorQty(' + index + ',' + k + ',this.value)">';
                     html += '<button type="button" onclick="window.removeInkColor(' + index + ',' + k + ')" style="background:#dc2626;color:#fff;border:none;width:26px;height:26px;border-radius:6px;cursor:pointer;font-size:13px;flex:0 0 auto;">✕</button>';
@@ -813,7 +871,7 @@
             var cons = item.consumables[j];
             html += '<div style="display:flex;gap:8px;margin-bottom:8px;align-items:center;" data-cons-index="' + j + '">';
             html += '<select data-cons-select style="flex:2;padding:8px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);font-size:12px;" onchange="window.updateConsumableName(' + index + ',' + j + ',this.value)">';
-            html += buildSelectOptions(consumableOptions, cons.name, '-- \u0627\u062e\u062a\u0631 \u0627\u0644\u0645\u0633\u062a\u0647\u0644\u0643 --');
+            html += buildSelectOptions(consumableOptions, cons.name, '-- \u0627\u062e\u062a\u0631 \u0627\u0644\u0645\u0633\u062a\u0647\u0644\u0643 --', function (v) { return stockSuffix('consumable', item.instrument, null, v); });
             html += '</select>';
             html += '<input type="number" value="' + (cons.quantity || '') + '" min="1" placeholder="\u0627\u0644\u0643\u0645\u064a\u0629" style="width:80px;padding:8px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);text-align:center;font-size:12px;" onchange="window.updateConsumableQty(' + index + ',' + j + ',this.value)">';
             html += '<button type="button" onclick="window.removeConsumableFromInstrument(' + index + ',' + j + ')" style="background:#dc2626;color:#fff;border:none;width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:14px;">\u2715</button>';
@@ -906,7 +964,7 @@
         html += '<select id="other_item_select" onchange="window.onOtherSelectChange()" style="flex:2;padding:10px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);font-size:13px;">';
         html += '<option value="">-- اختر صنف --</option>';
         for (var i = 0; i < OTHER_ITEMS.length; i++) {
-            html += '<option value="' + OTHER_ITEMS[i].value + '">' + OTHER_ITEMS[i].label + '</option>';
+            html += '<option value="' + OTHER_ITEMS[i].value + '">' + OTHER_ITEMS[i].label + stockSuffix('other', null, null, OTHER_ITEMS[i].value) + '</option>';
         }
         html += '<option value="__custom__">أخرى / Other (اكتب صنف جديد)</option>';
         html += '</select>';
@@ -923,6 +981,7 @@
                 var it = otherItems[k];
                 html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;background:var(--panel-bg-inner);border-radius:6px;padding:8px 10px;">';
                 html += '<span style="flex:1;color:var(--panel-text);font-size:13px;font-weight:600;">' + it.name + '</span>';
+                html += stockBadge('other', null, null, it.name);
                 html += '<label style="color:var(--panel-text-muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px;">الكمية / Qty</label>';
                 html += '<input type="number" value="' + (it.quantity || 1) + '" min="1" style="width:80px;padding:8px;border:1px solid var(--panel-input-border);border-radius:6px;background:var(--panel-input-bg);color:var(--panel-input-text);text-align:center;font-size:13px;font-weight:600;" onchange="window.updateOtherItemQty(' + k + ',this.value)">';
                 html += '<button type="button" onclick="window.removeOtherItem(' + k + ')" style="background:#dc2626;color:#fff;border:none;width:26px;height:26px;border-radius:6px;cursor:pointer;font-size:13px;flex:0 0 auto;">✕</button>';

@@ -106,6 +106,17 @@ class Project extends Resource
             Text::make(__('Calibration Division Name'), 'cal_division_name')->hideFromIndex()
                 ->help(__('Optional name for the مدير الشعبة signer — prints only when filled.')),
 
+            // Contract value — the base figure of the المستخلصات (contract payments) screen.
+            \Laravel\Nova\Fields\Currency::make('قيمة العقد / Contract Value', 'contract_value')->currency('SAR')
+                ->nullable()->hideFromIndex()
+                ->help('تُحسب عليها المستخلصات: المصروف، المستحق والمتبقي من العقد.'),
+
+            // Quality-form position titles (printed without personal names).
+            Text::make('مسمى مدير قسم الصيانة / Maintenance Manager Title', 'qf_maintenance_title')->hideFromIndex()
+                ->help('أول توقيع في نموذجي 1011/4 و 1027/1 — يُطبع المسمى فقط بدون اسم.'),
+            Text::make('مسمى مدير قسم الدعم الفني / Technical Support Manager Title', 'qf_support_title')->hideFromIndex()
+                ->help('توقيع نموذج الإخطار 1011/5.'),
+
             // Calibration-forms signer #3 — approver (مدير إدارة المختبرات الجنائية).
             Text::make(__('Director Title'), 'director_title')->hideFromIndex()
                 ->help(__('Approver position shown on calibration forms — e.g. مدير إدارة المختبرات الجنائية.')),

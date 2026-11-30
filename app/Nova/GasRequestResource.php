@@ -110,7 +110,7 @@ class GasRequestResource extends Resource
     {
         return [
             (new ApproveGasRequest)->showInline(),
-            (new CloseInkRequest)->showInline()->name(__('Close Request')),
+            (new CloseInkRequest)->showInline()->withName(__('Close Request')),
         ];
     }
 }

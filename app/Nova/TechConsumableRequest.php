@@ -149,7 +149,7 @@ class TechConsumableRequest extends Resource
     {
         return [
             (new ApproveTechConsumable)->showInline(),
-            (new CloseInkRequest)->showInline()->name(__('Close Request')),
+            (new CloseInkRequest)->showInline()->withName(__('Close Request')),
         ];
     }
 }

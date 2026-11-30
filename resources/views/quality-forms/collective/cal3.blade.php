@@ -103,17 +103,12 @@
             @endif
 
             <table class="signatures">
+                {{-- Approver position only (no rank / personal name) — signed by hand. --}}
                 <tr>
-                    <td style="width:50%">
-                        <strong>{{ $spTitle }}</strong><br><br>
-                        @if ($spRank !== ''){{ $spRank }}<br>@endif
-                        @if ($spName !== '')<strong>{{ $spName }}</strong>@endif
-                    </td>
+                    <td style="width:50%">&nbsp;</td>
                     <td style="width:50%">
                         <strong>يعتمد،،،</strong><br>
-                        {{ $apTitle }}<br><br>
-                        @if ($apRank !== ''){{ $apRank }}<br>@endif
-                        @if ($apName !== '')<strong>{{ $apName }}</strong>@endif
+                        <strong>{{ $apTitle }}</strong><br><br><br>
                     </td>
                 </tr>
             </table>

@@ -226,7 +226,18 @@ class DashboardFilters
 
         // Admin / superadmin / engineer_manager see everything by default.
         // Checked first so a multi-role user never falls through to a narrower scope.
-        if ($user->hasRole('admin') || $user->hasRole('superadmin') || $user->hasRole('engineer_manager')) {
+        if ($user->hasRole('admin') || $user->hasRole('superadmin')) {
+            return;
+        }
+
+        // An engineer manager sees everything UNLESS an admin narrowed the
+        // account (types / Supply sub-types / zones / sections) — then the
+        // dashboard counts must match the lists, not the whole country.
+        if ($user->hasRole('engineer_manager')) {
+            if ($q->getModel() instanceof \App\Models\Workorder) {
+                $q->withinAccessOf($user);
+            }
+
             return;
         }
 

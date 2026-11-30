@@ -38,6 +38,10 @@ class WorkorderExport extends DownloadExcel implements WithMapping, WithHeadings
             optional($workorder->engineer)->name_en ?? '',
             strip_tags($workorder->complain ?? ''),
             strip_tags($workorder->repair ?? ''),
+            $workorder->wo_status ?? '',
+            $workorder->priority ?? '',
+            $workorder->closed_at ? $workorder->closed_at->format('d-m-Y') : '',
+            $workorder->deduction_value ?? '',
         ];
     }
 
@@ -59,7 +63,11 @@ class WorkorderExport extends DownloadExcel implements WithMapping, WithHeadings
             "Eng. Group",
             "Engineer",
             "Complain",
-            "Repair"
+            "Repair",
+            "Status",
+            "Priority",
+            "Closed At",
+            "Deduction (SAR)",
         ];
     }
 

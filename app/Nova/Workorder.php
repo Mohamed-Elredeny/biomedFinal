@@ -72,8 +72,11 @@ class Workorder extends Resource
             case 'admin':
             case 'admin_sector':
             case 'admin_site':
-            case 'engineer_manager':
                 break;
+            case 'engineer_manager':
+                // Held to the admin's grants (types / sub-types / zones /
+                // sections) — this generic list used to ignore them entirely.
+                return $query->withinAccessOf($user);
             case 'engineer':
                 if ($user->engineer) {
                     return $query->where('engineer_id', $user->engineer->id);

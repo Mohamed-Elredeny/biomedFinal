@@ -52,6 +52,84 @@ class WorkorderRouting
      * account is still missing: prefer someone already permitted to handle this
      * work-order type, then anyone holding the role at all.
      */
+    /**
+     * The engineer manager who handles THIS kind of request.
+     *
+     * The lab now has several of them, split by the work they take — spares /
+     * repairs to one, gases and files to another, IT and inks to a third. That
+     * split is exactly what an admin ticks on «إدارة الصلاحيات» (work-order
+     * types + Supply sub-types + ink types), so the routing reads it rather
+     * than hard-coding names: change the grants and the routing follows.
+     *
+     * Among those permitted, the most specific wins: an account an admin
+     * actually configured beats an unconfigured catch-all, someone stationed
+     * at the lab beats someone who is not, and the narrower grant beats the
+     * broader one (the gas-only engineer gets the gas request ahead of one who
+     * may take every Supply type).
+     */
+    public static function engineerManagerFor(Workorder $workorder): ?User
+    {
+        $best = null;
+        $bestScore = -1;
+
+        $candidates = User::whereHas('roles', fn ($q) => $q->where('name', 'engineer_manager'))
+            ->orderBy('id')
+            ->get();
+
+        foreach ($candidates as $candidate) {
+            if (! static::canHandle($candidate, $workorder)) {
+                continue;
+            }
+
+            $score = 0;
+            if ($candidate->hasWorkorderAccessConfig()) {
+                $score += 100;
+                // Narrower grant = more specific owner.
+                $types = count(array_filter(User::WORKORDER_TYPES, fn ($type) => $candidate->canViewWorkorderType($type)));
+                $score += (count(User::WORKORDER_TYPES) - $types) * 5;
+                if ($workorder->type === 'Supply') {
+                    $score += count(User::ALL_SUPPLY_TYPES) - count($candidate->getAllowedSupplySubtypes());
+                }
+            }
+            if ((int) $candidate->site_id === Site::CENTRAL_LAB_SITE_ID) {
+                $score += 50;
+            }
+
+            if ($score > $bestScore) {
+                [$best, $bestScore] = [$candidate, $score];
+            }
+        }
+
+        return $best ?: static::centralLabEngineerManager($workorder->type);
+    }
+
+    /** Is this engineer manager permitted (by the admin's grants) to take this request? */
+    protected static function canHandle(User $manager, Workorder $workorder): bool
+    {
+        if (! $manager->user_status) {
+            return false; // deactivated account
+        }
+
+        if (! $manager->canViewWorkorderType($workorder->type)) {
+            return false;
+        }
+
+        if ($workorder->type === 'Supply' && $workorder->supply_type) {
+            if (! $manager->canViewSupplySubtype($workorder->supply_type)) {
+                return false;
+            }
+            if ($workorder->supply_type === 'ink' && $workorder->ink_type
+                && ! in_array($workorder->ink_type, $manager->getAllowedInkTypes(), true)) {
+                return false;
+            }
+        }
+
+        // Zone grants: someone confined to other regions does not take lab work.
+        $zones = $manager->allowedSiteIds();
+
+        return ! $zones || in_array(Site::CENTRAL_LAB_SITE_ID, $zones, true);
+    }
+
     public static function centralLabEngineerManager(?string $workorderType = null): ?User
     {
         $engineerManagers = fn () => User::whereHas('roles', fn ($q) => $q->where('name', 'engineer_manager'));
@@ -104,7 +182,7 @@ class WorkorderRouting
      */
     protected static function assignToEngineerManager(Workorder $workorder): void
     {
-        $manager = static::centralLabEngineerManager($workorder->type);
+        $manager = static::engineerManagerFor($workorder);
 
         if (! $manager) {
             return; // Better a request that sits in 'New' than one addressed to nobody.

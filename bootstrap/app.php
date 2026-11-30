@@ -22,6 +22,12 @@ return Application::configure(basePath: dirname(__DIR__))
         \App\Http\Middleware\EnsureUserIsActive::class,
                  ]);
 
+        // New tables/columns the code depends on, applied on the first request
+        // after a deploy (deploy.yml never runs `migrate`). Prepended: it has
+        // to finish before the page that needs the schema is built.
+        // See App\Http\Middleware\EnsureSchemaUpToDate.
+        $middleware->prepend(\App\Http\Middleware\EnsureSchemaUpToDate::class);
+
         // Self-healing month-start PPM cycle — runs once/day after the response
         // even when the server has no `schedule:run` cron. Global so it also
         // covers Nova requests. See App\Http\Middleware\EnsureMonthlyPpmCycle.

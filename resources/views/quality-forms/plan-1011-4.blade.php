@@ -132,5 +132,25 @@
     تُحدَّد أسبوع المعايرة/الصيانة لكل جهاز حسب التخصص (✓ في الأسبوع المطلوب).
 </div>
 
+{{-- End-of-page signatures: positions only (no personal names), side by side.
+     Titles are editable in Project settings. --}}
+@php
+    $planSigners = [
+        trim((string) optional($project ?? null)->qf_maintenance_title) ?: 'مدير قسم الصيانة',
+        trim((string) optional($project ?? null)->cal_division_title) ?: 'مدير الشعبة',
+        trim((string) optional($project ?? null)->director_title) ?: 'مدير إدارة المختبرات الجنائية',
+    ];
+@endphp
+<table style="width:100%; margin-top:18pt; border:none; page-break-inside:avoid;">
+    <tr>
+        @foreach ($planSigners as $title)
+            <td style="width:33%; border:none; text-align:center; font-size:10pt; font-weight:bold; color:#0a3f73; padding:4pt 8pt 30pt;">
+                @if ($loop->last)يعتمد،،،<br>@endif
+                {{ $title }}
+            </td>
+        @endforeach
+    </tr>
+</table>
+
 </body>
 </html>

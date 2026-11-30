@@ -633,7 +633,9 @@ CSS;
         if ($wo->closed_at || $wo->wo_status === 'Closed')
             return __('Closed');
         if ($wo->wo_status === 'Complete')
-            return __('Complete');
+            return $wo->type === 'Corrective'
+                ? 'بانتظار إغلاق مقدم الطلب / Awaiting requester'
+                : __('Complete');
         if ($wo->wo_status === 'Hold')
             return __('Hold');
 

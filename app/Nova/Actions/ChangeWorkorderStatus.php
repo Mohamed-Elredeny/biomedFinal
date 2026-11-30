@@ -20,6 +20,11 @@ class ChangeWorkorderStatus extends Action
         $user = request()->user();
 
         foreach ($models as $model) {
+            if ($fields->wo_status === 'Closed' && $model->wo_status !== 'Closed'
+                && ($blocked = \App\Support\Inventory::blockingMessage($model))) {
+                return \Laravel\Nova\Actions\Action::danger($blocked);
+            }
+
             $model->wo_status = $fields->wo_status;
 
             if ($fields->wo_status === 'Hold' && $fields->hold_reason) {

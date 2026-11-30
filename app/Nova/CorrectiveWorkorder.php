@@ -545,6 +545,30 @@ class CorrectiveWorkorder extends Resource
                 File::make(__('Shipping Bill - بوليصة الشحن'), 'shipping_bill')
                     ->disk('public')->path('workorders/shipping-bills')->hideWhenCreating()->hideFromIndex()
                     ->canSee(fn($r) => !empty($this->resource->shipping_bill)),
+
+                // Extra documents — attachable at any stage, closed included
+                // (action «إضافة مستند / Add Document»).
+                Text::make('مستندات إضافية / Additional documents', function () {
+                    $docs = $this->resource->documents()->with('uploader:id,name')->latest()->get();
+                    if ($docs->isEmpty()) {
+                        return '<span style="color:#9ca3af">لا يوجد — أضف من قائمة الإجراءات «إضافة مستند» / none yet</span>';
+                    }
+
+                    return $docs->map(fn ($doc) => '<div style="margin-bottom:6px"><a class="link-default" target="_blank" href="'
+                        . e(asset('storage/' . $doc->file)) . '">&#128206; ' . e($doc->title) . '</a>'
+                        . ' <span style="color:#9ca3af;font-size:12px">— ' . e($doc->uploader?->name ?? '') . ' · '
+                        . e($doc->created_at?->format('Y-m-d H:i')) . '</span></div>')->implode('');
+                })->asHtml()->onlyOnDetail(),
+
+                Text::make('حسم قيمة / Value deduction', function () {
+                    if (! $this->resource->deduction_value) {
+                        return '<span style="color:#9ca3af">—</span>';
+                    }
+
+                    return '<strong style="color:#ef4444">' . number_format((float) $this->resource->deduction_value, 2) . ' SAR</strong>'
+                        . ($this->resource->deduction_reason ? ' — ' . e($this->resource->deduction_reason) : '');
+                })->asHtml()->onlyOnDetail()
+                    ->canSee(fn($r) => !$this->isUserOrManager($r)),
             ]),
 
             // ── RELATED DATA ──
@@ -585,7 +609,9 @@ class CorrectiveWorkorder extends Resource
             (new ConfirmWorkorder),
             (new ApproveWorkorder),
             (new RejectWorkorder),
-            (new WorkorderExport),
+            (new WorkorderExport)->withName('تصدير Excel / Export Excel'),
+            (new WorkorderExport)->withWriterType(\Maatwebsite\Excel\Excel::CSV)->withFilename('workorders.csv')->withName('تصدير CSV / Export CSV'),
+            (new \App\Nova\Actions\DownloadPdf)->withName('تصدير PDF / Export PDF'),
             (new ChangeWorkorderStatus),
             (new ChangeWorkorderEngineer),
             (new ResolveByZoneEngineer),
@@ -595,6 +621,9 @@ class CorrectiveWorkorder extends Resource
             (new ApprovePartsQuotation),
             (new \App\Nova\Actions\ConfirmPartsInstalled),
             (new \App\Nova\Actions\CloseWorkorderRequest),
+            (new \App\Nova\Actions\CloseByRequester),
+            (new \App\Nova\Actions\AddWorkorderDocument),
+            (new \App\Nova\Actions\SetWorkorderDeduction),
             (new ApproveExternalParts),
             (new ConfirmByEngineerManager),
             (new RejectByEngineerManager),

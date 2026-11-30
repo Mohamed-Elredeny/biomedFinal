@@ -511,8 +511,14 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                             MenuItem::resource(Returnedpart::class),
                         ])->icon('collection')->collapsable(),
 
+                        // المستخلصات — contract value, monthly claims, paid / pending.
+                        MenuSection::resource(\App\Nova\ContractPayment::class)->icon('cash'),
+
                         MenuSection::make(__('Ware House Supplies'), [
+                            // Inventory module: stock, replenishment requests, ledger.
                             MenuItem::resource(Supply::class),
+                            MenuItem::resource(\App\Nova\StockRequest::class),
+                            MenuItem::resource(\App\Nova\SupplyMovement::class),
                             MenuItem::resource(Takesupply::class),
                             MenuItem::resource(Usedsupply::class),
                             MenuItem::resource(SupplyVendorResource::class),

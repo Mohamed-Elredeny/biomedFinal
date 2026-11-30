@@ -24,14 +24,15 @@ class ResolveByZoneEngineer extends Action
     {
         $userId = auth()->id();
         foreach ($models as $workorder) {
+            // «Complete», not «Closed»: a corrective order is closed by the
+            // requester (CloseByRequester) once they confirm the repair.
             $data = [
-                'wo_status' => 'Closed',
+                'wo_status' => 'Complete',
                 'engineer_comment' => $fields->engineer_comment,
                 'zone_engineer_resolved_at' => now(),
                 'zone_engineer_resolved_by_id' => $userId,
                 'repair' => $fields->engineer_comment,
-                'closed_at' => now(),
-                'closed_by' => $userId,
+                'wo_finish' => now(),
             ];
 
             if ($fields->engineer_report_pdf) {
