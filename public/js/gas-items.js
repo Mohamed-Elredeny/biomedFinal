@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    console.log('[Gas JS] Script loaded v44-inventory');
+    console.log('[Gas JS] Script loaded v45-catalogue');
 
     // ======================
     // CONFIGURATION
@@ -136,6 +136,38 @@
     };
 
     var ALL_PRINTERS = Object.keys(PRINTER_CARTRIDGES).sort();
+
+    // The lists above are only the FALLBACK. When the server publishes a
+    // catalogue (#inventory_catalog — printers table + warehouse items, see
+    // App\Support\Inventory::catalog()), it replaces them, so a printer or an
+    // item the admin adds in Nova is requestable without touching this file.
+    var catalogRaw = null;
+    function applyCatalog() {
+        var el = document.getElementById('inventory_catalog');
+        if (!el || !el.value || el.value === catalogRaw) return;
+        catalogRaw = el.value;
+
+        var c;
+        try { c = JSON.parse(el.value); } catch (e) { return; }
+        if (!c || Array.isArray(c)) return;
+
+        if (c.printers && Object.keys(c.printers).length) {
+            PRINTER_CARTRIDGES = c.printers;
+            ALL_PRINTERS = Object.keys(PRINTER_CARTRIDGES).sort();
+        }
+        if (c.gases && c.gases.length) {
+            GAS_OPTIONS = c.gases.slice();
+            var hasOther = GAS_OPTIONS.some(function (g) { return g.value === 'Other'; });
+            if (!hasOther) GAS_OPTIONS.push({ value: 'Other', label: 'أخرى - Other' });
+        }
+        if (c.other && c.other.length) {
+            OTHER_ITEMS = c.other;
+        }
+        if (c.consumables && !Array.isArray(c.consumables) && Object.keys(c.consumables).length) {
+            CONSUMABLE_INSTRUMENTS = c.consumables;
+        }
+        console.log('[Gas JS] Catalogue loaded from the database:', ALL_PRINTERS.length, 'printers,', GAS_OPTIONS.length, 'gases');
+    }
 
     // The 4 cartridge colors (always available for every printer)
     var INK_COLORS = [
@@ -400,6 +432,13 @@
             if (suffixFor) label += suffixFor(value);
             html += '<option value="' + value + '"' + (selectedValue === value ? ' selected' : '') + '>' + label + '</option>';
         }
+        // A value saved earlier that is no longer in the list (item hidden or
+        // renamed since) is kept selectable, so editing an old request does
+        // not silently blank it.
+        if (selectedValue) {
+            var known = items.some(function (it) { return (typeof it === 'object' ? it.value : it) === selectedValue; });
+            if (!known) html += '<option value="' + selectedValue + '" selected>' + selectedValue + '</option>';
+        }
         return html;
     }
 
@@ -464,6 +503,7 @@
     function renderGasContainer() {
         var container = getContainer('gas-items-dynamic-container');
         if (!container) return;
+        applyCatalog();
 
         // Load equipment from data attribute if not loaded yet
         if (ALL_EQUIPMENT.length === 0 && container.dataset.equipment) {
@@ -571,6 +611,7 @@
     function renderInkContainer() {
         var container = getContainer('ink-printers-container');
         if (!container) return;
+        applyCatalog();
 
         var html = '<div style="background:var(--panel-bg);border-radius:10px;border:1px solid var(--panel-border);padding:16px;margin-bottom:16px;">';
         html += '<div style="color:var(--panel-heading);font-size:14px;font-weight:600;margin-bottom:14px;">الطابعات والأحبار / Printers & Inks</div>';
@@ -824,6 +865,7 @@
     function renderConsumableContainer() {
         var container = getContainer('consumable-items-container');
         if (!container) return;
+        applyCatalog();
 
         var html = '<div style="background:var(--panel-bg);border-radius:10px;border:1px solid var(--panel-border);padding:16px;margin-bottom:16px;">';
         html += '<div style="color:var(--panel-heading);font-size:14px;font-weight:600;margin-bottom:14px;">\u0627\u0644\u0645\u0633\u062a\u0647\u0644\u0643\u0627\u062a \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 / Required Consumables</div>';
@@ -953,6 +995,7 @@
     function renderOtherContainer() {
         var container = getContainer('other-items-container');
         if (!container) return;
+        applyCatalog();
 
         var html = '<div style="background:var(--panel-bg);border-radius:10px;border:1px solid var(--panel-border);padding:16px;margin-bottom:16px;">';
         html += '<div style="color:var(--panel-heading);font-size:14px;font-weight:600;margin-bottom:14px;">الأصناف الأخرى / Other Items</div>';

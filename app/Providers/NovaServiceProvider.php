@@ -505,6 +505,7 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                             MenuItem::resource(Supply::class),
                             MenuItem::resource(\App\Nova\StockRequest::class),
                             MenuItem::resource(\App\Nova\SupplyMovement::class),
+                            MenuItem::resource(\App\Nova\PrinterModel::class),
                             MenuItem::resource(SupplyVendorResource::class),
                         ])->icon('cube')->collapsable(),
 

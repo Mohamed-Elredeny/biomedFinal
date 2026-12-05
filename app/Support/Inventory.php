@@ -519,6 +519,145 @@ class Inventory
         return $map;
     }
 
+    /**
+     * The lists the request form shipped with (database/seeders/data/
+     * supply_catalog.json — taken from gas-items.js, the list requesters were
+     * actually using). The same lists in SupplyWorkorder.php had drifted from
+     * it: 27 printers and 19 consumables short. Falls back to those constants
+     * if the file is missing.
+     *
+     * @return array{printers: array<int, array{name:string,cartridge:string,is_set:bool}>, consumables: array<string, string[]>}
+     */
+    public static function seedData(): array
+    {
+        $file = database_path('seeders/data/supply_catalog.json');
+        $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+
+        if (is_array($data) && ! empty($data['printers']) && ! empty($data['consumables'])) {
+            return $data;
+        }
+
+        $printers = [];
+        foreach (\App\Nova\SupplyWorkorder::PRINTER_CARTRIDGES as $name => $cartridge) {
+            $printers[] = ['name' => $name, 'cartridge' => $cartridge, 'is_set' => stripos($cartridge, 'set') !== false];
+        }
+
+        return ['printers' => $printers, 'consumables' => \App\Nova\SupplyWorkorder::CONSUMABLE_INSTRUMENTS];
+    }
+
+    /**
+     * Brings the database in line with the form's shipped lists, once, so that
+     * switching the form over to the database changes nothing a requester sees:
+     *  - every printer and item on the list exists;
+     *  - a consumable row that is NOT on the list (left by the drifted PHP
+     *    constants) is switched off, unless it has stock or history.
+     * Idempotent. Items and printers the admin adds later are never touched.
+     *
+     * @return array{printers:int, items:int, hidden:int}
+     */
+    public static function syncCatalogWithSeed(): array
+    {
+        if (! self::ready() || ! Schema::hasTable('printer_models')) {
+            return ['printers' => 0, 'items' => 0, 'hidden' => 0];
+        }
+
+        $seed = self::seedData();
+        $printers = 0;
+
+        foreach ($seed['printers'] as $printer) {
+            $model = \App\Models\PrinterModel::firstOrNew(['name' => $printer['name']]);
+            if (! $model->exists) {
+                $model->fill(['cartridge' => $printer['cartridge'], 'is_set' => (bool) $printer['is_set'], 'active' => true])->save();
+                $printers++;
+            }
+        }
+
+        $items = self::seedCatalog();
+
+        $listed = [];
+        foreach ($seed['consumables'] as $instrument => $names) {
+            foreach ($names as $name) {
+                $listed[self::keyFor('consumable', $instrument, null, $name)] = true;
+            }
+        }
+
+        $hidden = 0;
+        foreach (Supply::where('category', 'consumable')->where('show', true)->get() as $supply) {
+            if (isset($listed[$supply->item_key]) || (int) $supply->qty !== 0 || $supply->movements()->exists()) {
+                continue;
+            }
+            // Only rows created by seeding are candidates: same minute as the
+            // inventory migration, never edited since.
+            if ($supply->created_at && $supply->updated_at && $supply->created_at->eq($supply->updated_at)) {
+                $muted = self::$muted;
+                self::$muted = true;
+                try {
+                    $supply->show = false;
+                    $supply->save();
+                } finally {
+                    self::$muted = $muted;
+                }
+                $hidden++;
+            }
+        }
+
+        return ['printers' => $printers, 'items' => $items, 'hidden' => $hidden];
+    }
+
+    /**
+     * What the Supply request form offers, read from the database instead of
+     * from lists written into the code: printers (printer_models) and the
+     * gas / consumable / other items of the warehouse that are switched on.
+     * Adding an item or a printer in Nova makes it requestable at once.
+     *
+     * Empty when the tables are not there yet — gas-items.js then falls back to
+     * its built-in lists.
+     */
+    public static function catalog(): array
+    {
+        if (! self::ready()) {
+            return [];
+        }
+
+        $catalog = ['gases' => [], 'other' => [], 'consumables' => [], 'printers' => []];
+
+        $items = Supply::whereIn('category', ['gas', 'other', 'consumable'])
+            ->where('show', true)
+            ->orderBy('group_name')->orderBy('name_en')
+            ->get(['category', 'group_name', 'name_en', 'name_ar']);
+
+        foreach ($items as $item) {
+            if ($item->category === 'gas') {
+                // The request stores the English name (see linesFor()).
+                $catalog['gases'][] = [
+                    'value' => $item->name_en,
+                    'label' => $item->name_ar && $item->name_ar !== $item->name_en ? $item->name_en . ' - ' . $item->name_ar : $item->name_en,
+                ];
+            } elseif ($item->category === 'other') {
+                // "Other" items are stored under their Arabic name.
+                $value = $item->name_ar ?: $item->name_en;
+                $catalog['other'][] = [
+                    'value' => $value,
+                    'label' => $item->name_en && $item->name_en !== $value ? $value . ' / ' . $item->name_en : $value,
+                ];
+            } elseif ($item->group_name) {
+                $catalog['consumables'][$item->group_name][] = $item->name_en;
+            }
+        }
+
+        try {
+            if (Schema::hasTable('printer_models')) {
+                foreach (\App\Models\PrinterModel::where('active', true)->orderBy('name')->get() as $printer) {
+                    $catalog['printers'][$printer->name] = ['ink' => $printer->cartridge, 'is_set' => (bool) $printer->is_set];
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Inventory catalogue: printers unavailable — ' . $e->getMessage());
+        }
+
+        return $catalog;
+    }
+
     // ─────────────────────────────────────────────────────────────
     // Movements
     // ─────────────────────────────────────────────────────────────
@@ -904,8 +1043,10 @@ class Inventory
 
         $lines = [];
 
+        $seed = self::seedData();
+
         // printer => cartridge. Many printers share one cartridge.
-        foreach (array_unique(array_values(\App\Nova\SupplyWorkorder::PRINTER_CARTRIDGES)) as $ink) {
+        foreach (array_unique(array_column($seed['printers'], 'cartridge')) as $ink) {
             $ink = trim((string) $ink);
             if ($ink === '') {
                 continue;
@@ -921,7 +1062,7 @@ class Inventory
             $lines[] = ['gas', null, null, $gas, $arabic];
         }
 
-        foreach (\App\Nova\SupplyWorkorder::CONSUMABLE_INSTRUMENTS as $instrument => $items) {
+        foreach ($seed['consumables'] as $instrument => $items) {
             foreach ($items as $name) {
                 $lines[] = ['consumable', $instrument, null, $name, $name];
             }

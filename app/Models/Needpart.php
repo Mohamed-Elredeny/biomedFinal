@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Needpart extends Model
 {
+    // Money, stock requests and settings are audited like work orders are.
+    use \App\Traits\LogsActivity;
+
     protected $guarded = [];
 
     protected $fillable = ['sparepart_id', 'name_en', 'part_price', 'need_qty', 'total_part_price', 'note', 'workorder_id', 'has_tax'];

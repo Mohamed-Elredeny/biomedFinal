@@ -1,0 +1,702 @@
+{
+ "printers": [
+  {
+   "name": "Hp Printer M553",
+   "cartridge": "(508A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer M551",
+   "cartridge": "(507A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer M281",
+   "cartridge": "(203A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer M282",
+   "cartridge": "(207A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer M283",
+   "cartridge": "(207A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer Cp3525",
+   "cartridge": "(504A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer M277",
+   "cartridge": "(201A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer M402n",
+   "cartridge": "(26A)",
+   "is_set": false
+  },
+  {
+   "name": "Hp Printer Pro 400 MFP",
+   "cartridge": "(80A)",
+   "is_set": false
+  },
+  {
+   "name": "Hp Printer P2055",
+   "cartridge": "(05A)",
+   "is_set": false
+  },
+  {
+   "name": "Canon Printer MF4350d",
+   "cartridge": "(FX10)",
+   "is_set": false
+  },
+  {
+   "name": "Hp Printer M426fdw",
+   "cartridge": "(26A)",
+   "is_set": false
+  },
+  {
+   "name": "Hp Printer OfficeJet 7612 (A3)",
+   "cartridge": "(932,933 SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer Cp1525N",
+   "cartridge": "(128A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer Cp2025",
+   "cartridge": "(304A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer M254mn",
+   "cartridge": "(202A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer OfficeJet 7740 (A3)",
+   "cartridge": "(952 SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer Pro Mfp M477fw",
+   "cartridge": "(410 SET)",
+   "is_set": true
+  },
+  {
+   "name": "Lexmark MS312dn",
+   "cartridge": "(501H)",
+   "is_set": false
+  },
+  {
+   "name": "Hp Printer 1536fdn",
+   "cartridge": "(78A)",
+   "is_set": false
+  },
+  {
+   "name": "Hp Printer Cp1025",
+   "cartridge": "(126A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer P2015",
+   "cartridge": "(53A)",
+   "is_set": false
+  },
+  {
+   "name": "Hp Printer Pro 300 COLOR",
+   "cartridge": "(305 SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer Pro 200 M251n",
+   "cartridge": "(131A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer Pro 400 M401a",
+   "cartridge": "(80A SET)",
+   "is_set": true
+  },
+  {
+   "name": "Hp Printer P1005",
+   "cartridge": "(35A)",
+   "is_set": false
+  },
+  {
+   "name": "Hp Printer P3015",
+   "cartridge": "(55A)",
+   "is_set": false
+  },
+  {
+   "name": "Zebra Barcode Printer",
+   "cartridge": "INK Ribbon",
+   "is_set": false
+  },
+  {
+   "name": "HP Printer CM1415fn",
+   "cartridge": "(128A SET)",
+   "is_set": true
+  },
+  {
+   "name": "HP LJ OKI B412",
+   "cartridge": "B412 Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ M3303",
+   "cartridge": "222A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ 150A",
+   "cartridge": "117A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ M5700",
+   "cartridge": "213A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ 1536dnf",
+   "cartridge": "78A Toner",
+   "is_set": false
+  },
+  {
+   "name": "CANON M4350d",
+   "cartridge": "FX10 Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ MFP 3303",
+   "cartridge": "222A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ CM1415fn",
+   "cartridge": "128A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ PRO 300 M351A",
+   "cartridge": "305A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ 4303",
+   "cartridge": "230A Toner",
+   "is_set": false
+  },
+  {
+   "name": "Kyocera",
+   "cartridge": "K3303NR",
+   "is_set": false
+  },
+  {
+   "name": "HP OFFICE J9010e",
+   "cartridge": "963Xl,963 INK",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ CP1525",
+   "cartridge": "CE320A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ Pro 200",
+   "cartridge": "131A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ M507",
+   "cartridge": "89A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ PRO 4003n",
+   "cartridge": "151A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ M254dw",
+   "cartridge": "203A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ Pro 177Fw",
+   "cartridge": "131A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP LJ PRO M447fw",
+   "cartridge": "410A Toner",
+   "is_set": false
+  },
+  {
+   "name": "HP Color LaserJet CP1515n",
+   "cartridge": "(CB540,541,542,543)",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet Pro MFP M130fw",
+   "cartridge": "(17A)",
+   "is_set": false
+  },
+  {
+   "name": "Xerox Workcenter 3025",
+   "cartridge": "-3025",
+   "is_set": false
+  },
+  {
+   "name": "Canon Sensys 7750cdn",
+   "cartridge": "(Canon723h Set)",
+   "is_set": true
+  },
+  {
+   "name": "HP M555",
+   "cartridge": "(212A SET)",
+   "is_set": true
+  },
+  {
+   "name": "HP M254nw",
+   "cartridge": "(203A SET)",
+   "is_set": true
+  },
+  {
+   "name": "HP LaserJet MFP436nda",
+   "cartridge": "(56A)",
+   "is_set": false
+  },
+  {
+   "name": "HP Pro 200",
+   "cartridge": "(131A SET)",
+   "is_set": true
+  },
+  {
+   "name": "HP 1320",
+   "cartridge": "(49A)",
+   "is_set": false
+  },
+  {
+   "name": "HP M254dw",
+   "cartridge": "(203A SET)",
+   "is_set": true
+  },
+  {
+   "name": "OKI B432",
+   "cartridge": "Toner(OKI)",
+   "is_set": false
+  },
+  {
+   "name": "HP Color Cp1525n",
+   "cartridge": "Toner(128A SET)",
+   "is_set": true
+  },
+  {
+   "name": "HP Enterprise M506",
+   "cartridge": "87A",
+   "is_set": false
+  },
+  {
+   "name": "Oki B412",
+   "cartridge": "B472",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet M102A",
+   "cartridge": "CE 320",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet P1005",
+   "cartridge": "35A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet P1006",
+   "cartridge": "35A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet P2035",
+   "cartridge": "05A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet 1320",
+   "cartridge": "49A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet M506",
+   "cartridge": "87A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet P1102w",
+   "cartridge": "85A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet MFP 400 M425",
+   "cartridge": "203A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet M283fdw",
+   "cartridge": "207A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet M252",
+   "cartridge": "201A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet P4015",
+   "cartridge": "64A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet Tank 1602w",
+   "cartridge": "15A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet M254",
+   "cartridge": "203A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet M102A (17A)",
+   "cartridge": "17A",
+   "is_set": false
+  },
+  {
+   "name": "LEXMARK MS312dn",
+   "cartridge": "MS310/MS312",
+   "is_set": false
+  },
+  {
+   "name": "HP Laserjet Pro 300clr M351a",
+   "cartridge": "305A",
+   "is_set": false
+  },
+  {
+   "name": "HP clr Laserjet Pro MFP176n",
+   "cartridge": "CF325A",
+   "is_set": false
+  },
+  {
+   "name": "HP Laserjet Pro 400clr M451nw",
+   "cartridge": "305A",
+   "is_set": false
+  },
+  {
+   "name": "HP clr Laserjet Pro MFP M283fdw",
+   "cartridge": "207A",
+   "is_set": false
+  },
+  {
+   "name": "HP Laserjet P3015",
+   "cartridge": "55A Black",
+   "is_set": false
+  },
+  {
+   "name": "HP Laserjet Pro 200clr M251ln",
+   "cartridge": "CB540A",
+   "is_set": false
+  },
+  {
+   "name": "HP clr Laserjet Enterprise M553",
+   "cartridge": "508A",
+   "is_set": false
+  },
+  {
+   "name": "HP Laserjet Pro 400clr M451nw (410A)",
+   "cartridge": "410A",
+   "is_set": false
+  },
+  {
+   "name": "HP Laserjet 200clr M251n",
+   "cartridge": "131A",
+   "is_set": false
+  },
+  {
+   "name": "HP Laserjet P2055d",
+   "cartridge": "CE505A/Canon719 Black",
+   "is_set": false
+  },
+  {
+   "name": "HP Laserjet P1102",
+   "cartridge": "85A Black",
+   "is_set": false
+  },
+  {
+   "name": "LASER JET CP1025 COLOR",
+   "cartridge": "(126A)",
+   "is_set": false
+  },
+  {
+   "name": "CANON I-SENSYS MF628CW",
+   "cartridge": "(731 SET)",
+   "is_set": true
+  },
+  {
+   "name": "KYOCERA FS-6525 MFP",
+   "cartridge": "TK-475",
+   "is_set": false
+  },
+  {
+   "name": "HP LASERJET 1300",
+   "cartridge": "13A",
+   "is_set": false
+  },
+  {
+   "name": "CANNON LBP613cdw",
+   "cartridge": "45A",
+   "is_set": false
+  },
+  {
+   "name": "OKI B412",
+   "cartridge": "B412",
+   "is_set": false
+  },
+  {
+   "name": "Panasonic KX-FP 701",
+   "cartridge": "KX-FA57E",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet 1018",
+   "cartridge": "HP 12A",
+   "is_set": false
+  },
+  {
+   "name": "HP LaserJet 2300d",
+   "cartridge": "10A",
+   "is_set": false
+  },
+  {
+   "name": "CANON i-SENSYS MF8330Cdn",
+   "cartridge": "(718 Set)",
+   "is_set": true
+  },
+  {
+   "name": "HP CP1215",
+   "cartridge": "(125A Set)",
+   "is_set": true
+  },
+  {
+   "name": "HP M252n",
+   "cartridge": "(201A)",
+   "is_set": false
+  },
+  {
+   "name": "HP 2200d",
+   "cartridge": "(96A)",
+   "is_set": false
+  },
+  {
+   "name": "CANON LBP3300",
+   "cartridge": "(708H)",
+   "is_set": false
+  },
+  {
+   "name": "CANON sensys LBP5050",
+   "cartridge": "(716 Set)",
+   "is_set": true
+  }
+ ],
+ "consumables": {
+  "3500 Genetic Analyzer": [
+   "FITMENT,W/CHECK VALVE",
+   "CAPILLARY ARRAY 24-CAP 36CM RUO",
+   "CAPILLARY ARRAY 8-CAP 36CM RUO EACH",
+   "AIR FILTER 3500",
+   "SWAB,FOAM SMALL 6 HANDLE 10 PC EACH",
+   "DS-33 (DYE SET G5) MATRIX STD KIT [VAT Exempted]",
+   "DS-36 MATRIX STANDARD KIT (DYE SET J6) [VAT Exempted]",
+   "DS-33 LIZ600 GENESCAN INSTALL KIT [VAT Exempted]"
+  ],
+  "7500 RTPCR": [
+   "LMP,HALOGEN NEW REFLECTOR RC EACH",
+   "LATCH,PUSH TO CLOSE 3MM THK EACH",
+   "96 WELL RNASE P VERIF PLATE NO PAD [VAT Exempted]",
+   "FG,7500 SPECTRAL DYE CAL KIT EACH [VAT Exempted]",
+   "7500 SPECTRAL RED DYE CAL KIT EACH [VAT Exempted]",
+   "96WSTD CALIBRATION PLATE W/JUN JUN DYE [VAT Exempted]",
+   "96 WELL CAL PLATE W/ MP DYE MP DYE [VAT Exempted]",
+   "96WSTD CALIBRATION PLATE W/ABY ABY DYE [VAT Exempted]",
+   "TAQMAN RNASE P 96-WELL INSTR VERIF PLATE [VAT Exempted]",
+   "96-WELL ROI&BACKGROUND PLATES EACH [VAT Exempted]",
+   "STD 96-WELL 10-DYE CAL KIT EA [VAT Exempted]"
+  ],
+  "Hamilton": [
+   "CONSUMABLE KIT 8 EASYPUNCH",
+   "Consumable Kit 1 - single channel 1000 µL",
+   "SET OF 8 STOP DISK PX",
+   "SET OF 8 CORE O-RING",
+   "Hamilton Verification Solution",
+   "TOPAS GREASE",
+   "SILICON FLUID",
+   "ERGO 4003"
+  ],
+  "Microscope": [
+   "UV Lamps"
+  ],
+  "Scanning Electron Microscope": [
+   "K- Type Filaments",
+   "Cleaning Polish",
+   "Vacuum Grese",
+   "LV Apperture",
+   "Oval Apperture",
+   "DP Pump Oil",
+   "Carbon tabs",
+   "Carbon tapes",
+   "Chiller cooling gas"
+  ],
+  "SEM FEI QUANTA 250": [
+   "Filament"
+  ],
+  "GC-MS Gas Chromatography": [
+   "2 ml vials with caps",
+   "Filaments",
+   "Ferrule",
+   "Glass liners",
+   "Gas Filters",
+   "Column HP 5MS",
+   "Syringes",
+   "OFN Standard"
+  ],
+  "LC/MS MS HPLC with Dual MS": [
+   "PPG Standard",
+   "Column"
+  ],
+  "Ion Chromatography": [
+   "Column",
+   "Filters",
+   "Calibration standard ISO"
+  ],
+  "GC-Head Space with Top Vacuum Injector": [
+   "10/20 ml vials with caps",
+   "Ferrule",
+   "Glass liners",
+   "Column HP ALC1"
+  ],
+  "GRIM3": [
+   "Lenses"
+  ],
+  "FTIR Infrared Spectrometer": [
+   "Polysterene standard"
+  ],
+  "IonScan device": [
+   "Filters",
+   "Condenser tube filters",
+   "Filters tubes",
+   "sample swabs"
+  ],
+  "SABRE 5000": [
+   "filters"
+  ],
+  "SMITHS GAS ID SYS": [
+   "sample bags"
+  ],
+  "X-RAY SPECTOMETER EDX-720": [
+   "sample holders"
+  ],
+  "Refrigerator": [
+   "Compressor gas"
+  ],
+  "Freezer": [
+   "Compressor gas"
+  ],
+  "HP-LC HPLC": [
+   "Columns",
+   "Filters"
+  ],
+  "UV machine Spectroscopy": [
+   "Lamps"
+  ],
+  "fume hood": [
+   "lamps"
+  ],
+  "GC Head Space Scion": [
+   "10/20 ml vials with caps",
+   "Ferrule",
+   "Glass liners",
+   "Column RTX-1"
+  ],
+  "Milli-Q Water Purifier Direct-8": [
+   "Q Pack Filters",
+   "Progard Filete",
+   "Tank lavel sensor",
+   "Vent valve filter"
+  ],
+  "Elga DV-25 Water Purifier": [
+   "LC-100 Filter",
+   "UV Lamps",
+   "Tap Filter"
+  ],
+  "KARDEX file storage": [
+   "Hanging files",
+   "Plastic Storage Boxes"
+  ],
+  "Refrigerator and Freezer Cabinet": [
+   "Compressor gas"
+  ],
+  "GC-MS Shimadzu": [
+   "Ferrules",
+   "Column",
+   "Filaments",
+   "Syringes",
+   "Septa"
+  ],
+  "IC 6000": [
+   "Columns",
+   "filters",
+   "tubings"
+  ],
+  "IONSCAN 600": [
+   "Swabs",
+   "filters",
+   "filter tubes"
+  ],
+  "Microwave Digestion Systems": [
+   "Dye sets"
+  ],
+  "GC-TEA": [
+   "Coulumn",
+   "Ferrule",
+   "glass liners",
+   "septa"
+  ],
+  "GC-FID": [
+   "Coulumn",
+   "Ferrule",
+   "glass liners",
+   "septa"
+  ],
+  "ICPMS": [
+   "Nebulizers",
+   "Spray Chambers",
+   "Torches",
+   "Calibration standard ISO",
+   "tuning solution"
+  ],
+  "QTOF X500R": [
+   "Ammonium acetate, formic acid",
+   "Syringes",
+   "Consumables kit",
+   "Calibration standard ISO"
+  ]
+ }
+}

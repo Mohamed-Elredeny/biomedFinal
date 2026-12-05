@@ -643,6 +643,9 @@ class SupplyWorkorder extends Resource
         // tables exist — gas-items.js then shows nothing.
         $html .= '<input type="hidden" id="inventory_stock" value="'
             . htmlspecialchars(json_encode((object) \App\Support\Inventory::stockMap(), JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') . '">';
+        // Printers + requestable items, from the database (see Inventory::catalog()).
+        $html .= '<input type="hidden" id="inventory_catalog" value="'
+            . htmlspecialchars(json_encode((object) \App\Support\Inventory::catalog(), JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') . '">';
         $html .= '<div id="gas-items-dynamic-container" style="display:none;" data-equipment="' . $equipmentJson . '"></div>';
         $html .= '<div id="ink-printers-container" style="display:none;"></div>';
         $html .= '<div id="consumable-items-container" style="display:none;"></div>';

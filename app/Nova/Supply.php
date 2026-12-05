@@ -203,7 +203,9 @@ class Supply extends Resource
             Image::make(__('Supply Image'), 'image')->path('supplies')->detailWidth(500),
             Trix::make(__('Note'), 'note'),
 
-            //  Boolean::make('show') ,
+            \Laravel\Nova\Fields\Boolean::make('يظهر في نموذج الطلب / Offered on the request form', 'show')
+                ->default(true)->hideFromIndex()
+                ->help('أوقفه لإخفاء الصنف من قوائم طلب التوريد دون حذفه. / Switch off to hide the item from the request form without deleting it.'),
 
             BelongsToMany::make(__('Takesupplies'), 'takesupplies', Takesupply::class)->fields(function ($request, $relatedModel) {
                 return [

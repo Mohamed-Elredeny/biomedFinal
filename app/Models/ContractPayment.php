@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class ContractPayment extends Model
 {
+    // Money, stock requests and settings are audited like work orders are.
+    use \App\Traits\LogsActivity;
+
     protected $guarded = [];
 
     protected $casts = [

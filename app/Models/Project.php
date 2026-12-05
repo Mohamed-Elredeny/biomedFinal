@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Project extends Model
 {
+    // Money, stock requests and settings are audited like work orders are.
+    use \App\Traits\LogsActivity;
+
     use HasFactory;
     protected $guarded = [];
 

@@ -28,6 +28,7 @@ class EnsureSchemaUpToDate
         'database/migrations/2026_11_30_000100_add_quality_form_titles_to_projects.php',
         'database/migrations/2026_11_30_000200_add_has_tax_to_needparts.php',
         'database/migrations/2026_11_30_000300_add_documents_and_deductions_to_workorders.php',
+        'database/migrations/2026_12_06_000000_create_printer_models_table.php',
     ];
 
     public function handle(Request $request, Closure $next)
