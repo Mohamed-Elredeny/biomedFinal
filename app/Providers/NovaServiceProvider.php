@@ -419,6 +419,13 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                         MenuSection::resource(CalibrationResource::class)->icon('shield-check'),
                         MenuSection::resource(QualityFormResource::class)->icon('clipboard-list'),
                         MenuSection::resource(Equipment::class)->icon('desktop-computer'),
+                        // Read-only for كبير المهندسين: what is in stock, what is on order.
+                        MenuSection::make(__('Inventory'), [
+                            MenuItem::resource(Supply::class),
+                            MenuItem::resource(\App\Nova\StockRequest::class),
+                            MenuItem::resource(\App\Nova\SupplyMovement::class),
+                            MenuItem::resource(\App\Nova\PrinterModel::class),
+                        ])->icon('cube')->collapsable(),
                         MenuSection::resource(Attendance::class)->icon('user-circle'),
                         MenuSection::resource(Monthlyreport::class)->icon('document'),
                         MenuSection::resource(LeaveRequestResource::class)->icon('calendar'),

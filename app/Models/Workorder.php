@@ -47,6 +47,9 @@ class Workorder extends Model
         'ink_printers' => 'array',
         'consumable_items' => 'array',
         'other_items' => 'array',
+        'awaiting_requester_at' => 'datetime',
+        'requester_reminded_at' => 'datetime',
+        'auto_closed_at' => 'datetime',
     ];
     public static function boot()
     {
@@ -331,6 +334,14 @@ class Workorder extends Model
                 \App\Support\Inventory::requestShortages($workorder);
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::error('Inventory stock request failed for WO ' . $workorder->id . ': ' . $e->getMessage());
+            }
+        });
+
+        // Corrective: the moment the engineering side finishes, the requester
+        // is told it is their turn to close (and the auto-close wait starts).
+        static::updated(function ($workorder) {
+            if ($workorder->type === 'Corrective' && $workorder->wasChanged('wo_status')) {
+                \App\Support\RequesterClosure::track($workorder);
             }
         });
 

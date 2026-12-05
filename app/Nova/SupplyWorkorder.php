@@ -1463,6 +1463,7 @@ CSS;
             (new WorkorderExport)->withName('تصدير Excel / Export Excel'),
             (new WorkorderExport)->withWriterType(\Maatwebsite\Excel\Excel::CSV)->withFilename('workorders.csv')->withName('تصدير CSV / Export CSV'),
             (new \App\Nova\Actions\DownloadPdf)->withName('تصدير PDF / Export PDF'),
+            (new \App\Nova\Actions\ExportWorkorderTimeline),
             (new ChangeWorkorderStatus),
             (new ChangeWorkorderEngineer),
             (new EscalateToEngineerManager),

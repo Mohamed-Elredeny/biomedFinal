@@ -19,3 +19,4 @@ Schedule::command('alerts:send-smart')->daily()->at('07:30');
 Schedule::command('performance:calculate')->monthlyOn(1, '06:00');
 Schedule::command('ai:analyze-equipment')->weekly();
 Schedule::command('workorders:notify-delayed')->hourly();
+Schedule::command('workorders:auto-close-finished')->dailyAt('06:30');

@@ -372,15 +372,16 @@ class Inventory
      * issued. Derived on every call — there is no stored figure to go stale.
      *
      * @param int|null $exceptWorkorderId leave this order's own claim out
+     * @param \DateTimeInterface|null $approvedBefore only orders approved before this moment
      */
-    public static function reserved(?int $exceptWorkorderId = null): array
+    public static function reserved(?int $exceptWorkorderId = null, ?\DateTimeInterface $approvedBefore = null): array
     {
         if (! self::ready()) {
             return [];
         }
 
         static $cache = [];
-        $cacheKey = (string) $exceptWorkorderId;
+        $cacheKey = $exceptWorkorderId . '|' . ($approvedBefore ? $approvedBefore->format('U.u') : '');
         if (isset($cache[$cacheKey]) && ! app()->runningInConsole()) {
             return $cache[$cacheKey];
         }
@@ -390,6 +391,13 @@ class Inventory
             ->where(fn ($q) => $q->whereNull('approval_status')->orWhere('approval_status', '!=', 'Rejected'))
             ->whereNotIn('wo_status', ['Closed', 'Rejected'])
             ->when($exceptWorkorderId, fn ($q) => $q->where('id', '!=', $exceptWorkorderId))
+            // Earlier approval wins; two orders approved in the same second are
+            // ranked by id, so the answer never depends on which one asks.
+            ->when($approvedBefore, fn ($q) => $q->where(fn ($older) => $older
+                ->where('approved_at_manager', '<', $approvedBefore)
+                ->orWhere(fn ($tie) => $tie
+                    ->where('approved_at_manager', '=', $approvedBefore)
+                    ->when($exceptWorkorderId, fn ($t) => $t->where('id', '<', $exceptWorkorderId)))))
             ->get();
 
         $issued = SupplyMovement::whereIn('workorder_id', $orders->pluck('id'))
@@ -434,7 +442,13 @@ class Inventory
         }
 
         $issued = self::issuedFor($wo);
-        $heldByOthers = self::reserved($wo->exists ? $wo->id : null);
+        // First approved, first served: an approved order only yields to the
+        // orders approved BEFORE it. One that is not approved yet has no claim
+        // and yields to every approved order.
+        $heldByOthers = self::reserved(
+            $wo->exists ? $wo->id : null,
+            $wo->approved_at_manager ?: null
+        );
 
         $rows = [];
         foreach (self::linesFor($wo) as $line) {
@@ -452,9 +466,9 @@ class Inventory
                 'remaining' => $remaining,
                 'on_hand'   => $onHand,
                 'available' => $available,
-                // "Can the rest be handed over right now?" — measured against
-                // what is physically on the shelf.
-                'short'     => $remaining > $onHand,
+                // "Can the rest be handed over right now?" — against what is on
+                // the shelf less what earlier-approved orders are holding.
+                'short'     => $remaining > $available,
             ];
         }
 
@@ -491,7 +505,7 @@ class Inventory
         }
 
         $parts = array_map(
-            fn ($row) => sprintf('%s (المتبقي للصرف %d — بالمخزن %d)', $row['name'], $row['remaining'], $row['on_hand']),
+            fn ($row) => sprintf('%s (المتبقي للصرف %d — المتاح لهذا الطلب %d، بالمخزن %d)', $row['name'], $row['remaining'], $row['available'], $row['on_hand']),
             $short
         );
 
@@ -779,7 +793,9 @@ class Inventory
                 $remaining = $line['qty'] - (int) ($issued[$supply->id] ?? 0);
 
                 if ($partial) {
-                    $remaining = min($remaining, max(0, (int) $supply->fresh()->qty));
+                    // What is on the shelf, less what earlier-approved orders hold.
+                    $older = self::reserved($wo->id, $wo->approved_at_manager ?: null);
+                    $remaining = min($remaining, max(0, (int) $supply->fresh()->qty - (int) ($older[$supply->id] ?? 0)));
                 }
 
                 if ($remaining > 0) {
@@ -829,7 +845,7 @@ class Inventory
         // Short = still to issue, less what the warehouse can give THIS order
         // (on hand minus what other approved orders are already holding).
         $issued = self::issuedFor($wo);
-        $heldByOthers = self::reserved($wo->exists ? $wo->id : null);
+        $heldByOthers = self::reserved($wo->exists ? $wo->id : null, $wo->approved_at_manager ?: null);
 
         $short = [];
         foreach (self::linesFor($wo) as $line) {

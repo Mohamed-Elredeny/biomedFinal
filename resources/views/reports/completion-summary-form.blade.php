@@ -183,6 +183,7 @@
 
         <div class="actions">
             <button type="submit" class="btn btn-primary">🖨️ طباعة الكل / Print All</button>
+            <button type="submit" name="format" value="xlsx" class="btn btn-primary" style="background:#15803d;">📊 تصدير Excel</button>
         </div>
         <div class="note">يُفتح النموذج في تبويب جديد بصيغة PDF.</div>
     </form>

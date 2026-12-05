@@ -274,6 +274,8 @@ CSS;
 
     protected function renderTimelineTable(array $stages): string
     {
+        $this->capturedStages = $stages;
+
         // ── A stage of type 'on_hold' is the active state: every earlier
         //    stage auto-completes, and the hold row becomes "current".
         $onHoldIdx = null;
@@ -653,22 +655,50 @@ CSS;
         })->implode('');
     }
 
+    /** " — closes automatically in N days", for an order waiting on its requester. */
+    protected function autoCloseHint($wo): string
+    {
+        $days = (int) config('workorders.auto_close_days', 7);
+        if ($days <= 0 || ! $wo->awaiting_requester_at) {
+            return '';
+        }
+
+        $left = max(0, $days - (int) $wo->awaiting_requester_at->diffInDays(now()));
+
+        return " — يُغلق تلقائياً بعد {$left} يوم";
+    }
+
+    /**
+     * The workflow stages of this order as data (name, done?, action, who,
+     * when) — what the timeline table shows, for export.
+     */
+    public function timelineStages(): array
+    {
+        $this->capturedStages = [];
+        $this->workflowTimelineHtml();
+
+        return $this->capturedStages;
+    }
+
+    /** @var array<int, array> filled by renderTimelineTable() */
+    protected array $capturedStages = [];
+
     protected function getCurrentStageLabel(): string
     {
         $wo = $this->resource;
 
         if ($wo->closed_at || $wo->wo_status === 'Closed')
-            return __('Closed');
+            return __('Closed') . ($wo->auto_closed_at ? ' (تلقائياً / auto)' : '');
         if ($wo->wo_status === 'Complete')
             return $wo->type === 'Corrective'
-                ? 'بانتظار إغلاق مقدم الطلب / Awaiting requester'
+                ? 'بانتظار إغلاق مقدم الطلب / Awaiting requester' . $this->autoCloseHint($wo)
                 : __('Complete');
         if ($wo->wo_status === 'Hold')
             return __('Hold');
 
         if ($wo->wo_status === 'Parts Installed')
             return $wo->type === 'Corrective'
-                ? 'بانتظار إغلاق مقدم الطلب / Awaiting requester'
+                ? 'بانتظار إغلاق مقدم الطلب / Awaiting requester' . $this->autoCloseHint($wo)
                 : __('Awaiting Closure');
         if ($wo->wo_status === 'Parts Approved')
             return __('Parts Installation');

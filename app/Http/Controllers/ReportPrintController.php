@@ -918,6 +918,19 @@ class ReportPrintController extends Controller
             'div_name'    => trim((string) $request->input('div_name', '')),
         ];
 
+        if ($request->input('format') === 'xlsx') {
+            $excel = [];
+            foreach ($rows as $i => $row) {
+                $excel[] = [$i + 1, $row['label'], $row['approved'], $row['rate'], $row['achieved']];
+            }
+            $excel[] = ['', 'الإجمالي / Total', round($totalApproved, 2), '', round($totalAchieved, 2)];
+
+            return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\ArrayReportExport(
+                ['#', 'Region / المنطقة', 'Approved % / النسبة المعتمدة', 'Completion rate % / نسبة الإنجاز', 'Achieved % / المنجز'],
+                $excel
+            ), 'completion-summary-' . ($meta['claim_no'] ?: 'claim') . '.xlsx');
+        }
+
         $pdf = PDF::loadView('reports.completion-summary', [
             'rows'          => $rows,
             'meta'          => $meta,
@@ -971,6 +984,31 @@ class ReportPrintController extends Controller
         ];
 
         $project = Project::first();
+
+        if ($request->input('format') === 'xlsx') {
+            $rows = [];
+            foreach ($leaveRequests->values() as $i => $lr) {
+                $rows[] = [
+                    $i + 1,
+                    $lr->user?->name,
+                    $lr->user?->site?->name_en,
+                    $lr->type === 'vacation' ? 'إجازة / Vacation' : 'استئذان / Permission',
+                    optional($lr->date_from)->format('Y-m-d') ?: optional($lr->permission_date)->format('Y-m-d'),
+                    optional($lr->date_to)->format('Y-m-d'),
+                    ($lr->date_from && $lr->date_to) ? $lr->date_from->diffInDays($lr->date_to) + 1 : null,
+                    $lr->handoverUser?->name,
+                    $lr->handover_status,
+                    $lr->status,
+                    trim(strip_tags((string) $lr->reason)),
+                ];
+            }
+
+            return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\ArrayReportExport(
+                ['#', 'Name / الاسم', 'Site / المنطقة', 'Type / النوع', 'From / من', 'To / إلى', 'Days / الأيام',
+                    'Handover to / المكلف', 'Handover / حالة التكليف', 'Status / الحالة', 'Reason / السبب'],
+                $rows
+            ), 'leave-requests-report-' . $label . '.xlsx');
+        }
 
         $pdf = PDF::loadView('leaves.areport', [
             'leaveRequests' => $leaveRequests,

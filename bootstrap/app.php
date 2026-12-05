@@ -33,6 +33,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // covers Nova requests. See App\Http\Middleware\EnsureMonthlyPpmCycle.
         $middleware->append(\App\Http\Middleware\EnsureMonthlyPpmCycle::class);
 
+        // Once-a-day housekeeping (auto-closing finished corrective orders)
+        // when the server has no scheduler cron.
+        $middleware->append(\App\Http\Middleware\EnsureDailyMaintenance::class);
+
         // Applies the Central-Lab section map once per version, after the
         // response — deployment is a file upload here and deploy.yml never runs
         // `migrate`, so a data fix has no other way in.

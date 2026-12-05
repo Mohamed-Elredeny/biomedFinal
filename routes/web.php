@@ -82,6 +82,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/reports/consumption-print', [\App\Http\Controllers\ReportPrintController::class, 'consumption'])->name('reports.consumption-print');
     // Inventory (المخزون) — full warehouse sheet; re-imported from the Nova «Supplies» resource
     Route::get('/inventory/export', [\App\Http\Controllers\InventoryController::class, 'export'])->name('inventory.export');
+    Route::get('/workorders/{workorder}/timeline-export', [\App\Http\Controllers\WorkorderTimelineController::class, 'export'])->name('workorders.timeline-export');
     Route::get('/reports/inventory-print', [\App\Http\Controllers\ReportPrintController::class, 'inventory'])->name('reports.inventory-print');
     Route::get('/reports/ppm-print',[\App\Http\Controllers\ReportPrintController::class, 'ppm'])->name('reports.ppm-print');
 
