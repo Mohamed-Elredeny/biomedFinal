@@ -473,6 +473,11 @@ class PPMWorkorder extends Resource
             // DETAIL VIEW — DOCUMENTS
             // ══════════════════════════════════════
             new Panel(__('Documents & Attachments'), [
+                // Extra documents — attachable at any stage, closed included
+                // (action «إضافة مستند / Add Document»).
+                Text::make('مستندات إضافية / Additional documents', function () {
+                    return $this->additionalDocumentsHtml();
+                })->asHtml()->onlyOnDetail(),
                 File::make(__('Work Order File'), 'wopdf')
                     ->path('workorders')->hideWhenCreating()->hideFromIndex(),
 
@@ -531,6 +536,7 @@ class PPMWorkorder extends Resource
             (new ApprovePartsQuotation),
             (new \App\Nova\Actions\ConfirmPartsInstalled),
             (new \App\Nova\Actions\CloseWorkorderRequest),
+            (new \App\Nova\Actions\AddWorkorderDocument),
             (new ApproveExternalParts),
             (new ConfirmByEngineerManager),
             (new RejectByEngineerManager),

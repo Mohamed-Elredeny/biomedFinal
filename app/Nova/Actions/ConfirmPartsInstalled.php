@@ -32,6 +32,10 @@ class ConfirmPartsInstalled extends Action
             ]);
         }
 
+        if ($models->first()?->type === 'Corrective') {
+            return Action::message('تم تأكيد التركيب — بانتظار تأكيد وإغلاق مقدم الطلب / Installed — awaiting the requester to close.');
+        }
+
         return Action::message(__('Parts installation confirmed. You can now close the request.'));
     }
 

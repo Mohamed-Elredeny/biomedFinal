@@ -27,8 +27,12 @@ class WorkorderQuickActionController extends Controller
             // Regions -> zone engineer. Central Lab -> كبير المهندسين.
             \App\Support\WorkorderRouting::assignAfterManagerApproval($workorder, $user);
         } elseif ($user->hasRole('admin') || $user->hasRole('superadmin') || $user->hasRole('admin_sector') || $user->hasRole('admin_site')) {
+            // The admin may stand in for the manager, on every work-order type.
             if (!$workorder->approved_at_manager) {
-                return response()->json(['error' => __('Manager must approve first.')], 422);
+                $workorder->approved_by_manager = $user->id;
+                $workorder->approved_at_manager = now();
+
+                \App\Support\WorkorderRouting::assignAfterManagerApproval($workorder, $user);
             }
             $workorder->approval_status = 'Admin Approved';
             $workorder->approved_by_admin = $user->id;

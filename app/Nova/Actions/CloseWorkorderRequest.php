@@ -49,7 +49,7 @@ class CloseWorkorderRequest extends Action
             }
 
             if ($fields->shipping_bill) {
-                $data['shipping_bill'] = $fields->shipping_bill;
+                $data['shipping_bill'] = \App\Support\ActionUpload::store($fields->shipping_bill, 'workorders/shipping-bills');
             }
 
             $workorder->update($data);
@@ -102,9 +102,15 @@ class CloseWorkorderRequest extends Action
         // resolved it himself (central_engineer_resolved_at) or the zone
         // engineer resolved it (zone_engineer_resolved_at). Without this the
         // EM-resolved-no-parts case (status 'In Process') had no Close action.
+        // Corrective orders are never closed from the engineering side: once the
+        // work is finished the requester closes (CloseByRequester).
+        if ($model->type === 'Corrective') {
+            return false;
+        }
+
         if (in_array($model->type, ['Corrective', 'PPM'])) {
             if (in_array($model->wo_status, ['Complete', 'Closed'], true)) {
-                return false; // already finished — a corrective order now waits for its requester
+                return false;
             }
 
             return $model->wo_status === 'Parts Installed'

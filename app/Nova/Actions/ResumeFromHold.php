@@ -106,8 +106,8 @@ class ResumeFromHold extends Action
         $user = $request->user();
 
         $isEM = $user->hasRole('engineer_manager');
-        $isAdminOverride = ($user->hasRole('admin') || $user->hasRole('superadmin'))
-            && in_array($model->type, ['Supply', 'Services', 'PPM']);
+        // The admin runs the system: every step, on every work-order type.
+        $isAdminOverride = $user->hasRole('admin') || $user->hasRole('superadmin');
 
         if (!$isEM && !$isAdminOverride) {
             return false;

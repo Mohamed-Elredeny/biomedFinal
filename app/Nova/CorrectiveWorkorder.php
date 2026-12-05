@@ -549,15 +549,7 @@ class CorrectiveWorkorder extends Resource
                 // Extra documents — attachable at any stage, closed included
                 // (action «إضافة مستند / Add Document»).
                 Text::make('مستندات إضافية / Additional documents', function () {
-                    $docs = $this->resource->documents()->with('uploader:id,name')->latest()->get();
-                    if ($docs->isEmpty()) {
-                        return '<span style="color:#9ca3af">لا يوجد — أضف من قائمة الإجراءات «إضافة مستند» / none yet</span>';
-                    }
-
-                    return $docs->map(fn ($doc) => '<div style="margin-bottom:6px"><a class="link-default" target="_blank" href="'
-                        . e(asset('storage/' . $doc->file)) . '">&#128206; ' . e($doc->title) . '</a>'
-                        . ' <span style="color:#9ca3af;font-size:12px">— ' . e($doc->uploader?->name ?? '') . ' · '
-                        . e($doc->created_at?->format('Y-m-d H:i')) . '</span></div>')->implode('');
+                    return $this->additionalDocumentsHtml();
                 })->asHtml()->onlyOnDetail(),
 
                 Text::make('حسم قيمة / Value deduction', function () {

@@ -447,6 +447,30 @@ class ReportController extends Controller
             'system_name' => 'MOI - Forensic Laboratory Maintenance',
         ];
 
+        if ($request->input('format') === 'xlsx') {
+            $rows = [];
+            foreach ($equipments->values() as $i => $eq) {
+                $rows[] = [
+                    $i + 1,
+                    $eq->code,
+                    $eq->equipname->name_en ?? null,
+                    $eq->manufacturer->name_en ?? null,
+                    $eq->model,
+                    $eq->serial_number,
+                    $eq->site->name_en ?? null,
+                    $eq->department->name_en ?? null,
+                    $eq->equipment_status,
+                    $eq->warranty_end_date ? \Carbon\Carbon::parse($eq->warranty_end_date)->format('Y-m-d') : null,
+                ];
+            }
+
+            return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\ArrayReportExport(
+                ['#', 'Code / الكود', 'Device / اسم الجهاز', 'Manufacturer / الشركة المصنعة', 'Model / الموديل', 'Serial / الرقم التسلسلي',
+                    'Site / الموقع', 'Department / القسم', 'Status / الحالة', 'Warranty ends / نهاية الضمان'],
+                $rows
+            ), 'Equipment_Report_' . now()->format('Y_m_d') . '.xlsx');
+        }
+
         $pdf = PDF::loadView('reports.equipment', $data);
         return $pdf->download('Equipment_Report_' . now()->format('Y_m_d') . '.pdf');
     }
@@ -474,6 +498,28 @@ class ReportController extends Controller
             ],
             'system_name' => 'MOI - Forensic Laboratory Maintenance',
         ];
+
+        if ($request->input('format') === 'xlsx') {
+            $rows = [];
+            foreach ($inkRequests as $req) {
+                $rows[] = ['Ink / حبر', $req->request_no ?? $req->id, optional($req->created_at)->format('Y-m-d'),
+                    trim(($req->ink_type == 'device' ? 'جهاز' : 'مكتب') . ' ' . ($req->ink_color ?? '')), $req->quantity,
+                    $req->ink_type == 'device' ? ($req->equipment->code ?? null) : $req->beneficiary_name, $req->status];
+            }
+            foreach ($gasRequests as $req) {
+                $rows[] = ['Gas / غاز', $req->request_no ?? $req->id, optional($req->created_at)->format('Y-m-d'),
+                    $req->gas_type, $req->quantity, $req->equipment->code ?? null, $req->status];
+            }
+            foreach ($techRequests as $req) {
+                $rows[] = ['Consumable / مستهلك', $req->request_no ?? $req->id, optional($req->created_at)->format('Y-m-d'),
+                    $req->consumable_name, $req->quantity, $req->equipment->code ?? null, $req->status];
+            }
+
+            return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\ArrayReportExport(
+                ['Kind / النوع', 'Request no. / رقم الطلب', 'Date / التاريخ', 'Item / الصنف', 'Qty / الكمية', 'Device or beneficiary / المعدة أو المستفيد', 'Status / الحالة'],
+                $rows
+            ), 'Consumables_Report_' . $startDate . '_to_' . $endDate . '.xlsx');
+        }
 
         $pdf = PDF::loadView('reports.consumables', $data);
         return $pdf->download('Consumables_Report_' . $startDate . '_to_' . $endDate . '.pdf');
@@ -516,6 +562,25 @@ class ReportController extends Controller
             'engineers_data' => $data,
             'system_name' => 'MOI - Forensic Laboratory Maintenance',
         ];
+
+        if ($request->input('format') === 'xlsx') {
+            $rows = [];
+            foreach ($data as $row) {
+                $rows[] = [
+                    $row['engineer']->name_ar ?: $row['engineer']->name_en,
+                    $row['engineer']->site->name_en ?? null,
+                    $row['total_workorders'],
+                    $row['completed'],
+                    $row['total_workorders'] - $row['completed'],
+                    $row['completion_rate'],
+                ];
+            }
+
+            return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\ArrayReportExport(
+                ['Engineer / المهندس', 'Site / المنطقة', 'Work orders / أوامر العمل', 'Completed / المكتمل', 'Open / المفتوح', 'Completion % / نسبة الإنجاز'],
+                $rows
+            ), 'Engineers_Performance_Report_' . $startDate . '_to_' . $endDate . '.xlsx');
+        }
 
         $pdf = PDF::loadView('reports.engineers', $reportData);
         return $pdf->download('Engineers_Performance_Report_' . $startDate . '_to_' . $endDate . '.pdf');

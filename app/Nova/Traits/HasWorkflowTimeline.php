@@ -583,20 +583,20 @@ CSS;
     protected function canShowRequestExternalParts($wo, $user): bool
     {
         if ($wo->type !== 'Corrective') return false;
-        if (!$user->hasRole('engineer')) return false;
+        if (!$user->hasRole('engineer') && !$user->hasRole('admin') && !$user->hasRole('superadmin')) return false;
         return !empty($wo->confirmed_by_engineer_at) && in_array($wo->wo_status, ['In Process', 'Need Parts']);
     }
 
     protected function canShowEngManagerResolve($wo, $user): bool
     {
-        if (!$user->hasRole('engineer_manager')) return false;
+        if (!$user->hasRole('engineer_manager') && !$user->hasRole('admin') && !$user->hasRole('superadmin')) return false;
         return $wo->wo_status === 'Escalated to Engineer Manager';
     }
 
     protected function canShowPartsQuotation($wo, $user): bool
     {
         if ($wo->type !== 'Corrective') return false;
-        if (!$user->hasRole('engineer_manager')) return false;
+        if (!$user->hasRole('engineer_manager') && !$user->hasRole('admin') && !$user->hasRole('superadmin')) return false;
         return in_array($wo->wo_status, ['Need Parts', 'External Parts Requested', 'Parts Under Review']);
     }
 
@@ -626,6 +626,33 @@ CSS;
         return !in_array($wo->wo_status, ['Closed']);
     }
 
+    /**
+     * Documents attached through «إضافة مستند / Add Document», newest first.
+     * A row whose file was never really stored (uploads made before the fix
+     * saved PHP's temp name) is shown as unavailable instead of a dead link.
+     */
+    protected function additionalDocumentsHtml(): string
+    {
+        $docs = $this->resource->documents()->with('uploader:id,name')->latest()->get();
+
+        if ($docs->isEmpty()) {
+            return '<span style="color:#9ca3af">لا يوجد — أضف من قائمة الإجراءات «إضافة مستند» / none yet</span>';
+        }
+
+        return $docs->map(function ($doc) {
+            $meta = ' <span style="color:#9ca3af;font-size:12px">— ' . e($doc->uploader?->name ?? '') . ' · '
+                . e($doc->created_at?->format('Y-m-d H:i')) . '</span>';
+
+            if (! \App\Support\ActionUpload::isStoredPath($doc->file)) {
+                return '<div style="margin-bottom:6px"><span style="color:#ef4444">&#128206; ' . e($doc->title)
+                    . ' — الملف غير متوفر، أعد رفعه / file missing, please re-upload</span>' . $meta . '</div>';
+            }
+
+            return '<div style="margin-bottom:6px"><a class="link-default" target="_blank" href="'
+                . e(asset('storage/' . $doc->file)) . '">&#128206; ' . e($doc->title) . '</a>' . $meta . '</div>';
+        })->implode('');
+    }
+
     protected function getCurrentStageLabel(): string
     {
         $wo = $this->resource;
@@ -640,7 +667,9 @@ CSS;
             return __('Hold');
 
         if ($wo->wo_status === 'Parts Installed')
-            return __('Awaiting Closure');
+            return $wo->type === 'Corrective'
+                ? 'بانتظار إغلاق مقدم الطلب / Awaiting requester'
+                : __('Awaiting Closure');
         if ($wo->wo_status === 'Parts Approved')
             return __('Parts Installation');
         if ($wo->wo_status === 'Parts Under Review')

@@ -30,7 +30,11 @@ class EngineerManagerResolve extends Action
             $resolution = $fields->resolution;
             $data = [
                 'engineer_comment' => $fields->engineer_comment,
-                'engineer_manager_id' => $user->id,
+                // An admin stepping in does not take the order away from the
+                // engineer manager it was routed to.
+                'engineer_manager_id' => ($workorder->engineer_manager_id && ! $user->hasRole('engineer_manager'))
+                    ? $workorder->engineer_manager_id
+                    : $user->id,
             ];
 
             if ($resolution === 'needs_parts' && empty($fields->hold_reason)) {
@@ -42,7 +46,7 @@ class EngineerManagerResolve extends Action
             }
 
             if (!empty($fields->engineer_report_pdf)) {
-                $data['engineer_report_pdf'] = $fields->engineer_report_pdf;
+                $data['engineer_report_pdf'] = \App\Support\ActionUpload::store($fields->engineer_report_pdf, 'workorders');
             }
 
             switch ($resolution) {
@@ -51,12 +55,21 @@ class EngineerManagerResolve extends Action
                     // needed → close the workorder immediately. No point bouncing
                     // it back to the zone engineer just to click "Close". The EM
                     // is recorded as both the resolver and the closer.
-                    $data['wo_status'] = 'Closed';
                     $data['central_engineer_resolved_at'] = now();
                     $data['central_engineer_resolved_by_id'] = $user->id;
-                    $data['closed_at'] = now();
-                    $data['closed_by'] = $user->id;
                     $data['repair'] = $fields->engineer_comment;
+
+                    if ($workorder->type === 'Corrective') {
+                        // A corrective order is closed by whoever asked for it:
+                        // it waits as «Complete» for the requester to confirm
+                        // the repair (CloseByRequester).
+                        $data['wo_status'] = 'Complete';
+                        $data['wo_finish'] = $workorder->wo_finish ?: now();
+                    } else {
+                        $data['wo_status'] = 'Closed';
+                        $data['closed_at'] = now();
+                        $data['closed_by'] = $user->id;
+                    }
                     break;
 
                 case 'needs_parts':
@@ -79,7 +92,9 @@ class EngineerManagerResolve extends Action
         }
 
         $message = match ($fields->resolution) {
-            'fixed'       => __('Workorder resolved and closed successfully!'),
+            'fixed'       => $models->first()?->type === 'Corrective'
+                ? 'تم الإصلاح — بانتظار تأكيد وإغلاق مقدم الطلب / Resolved — awaiting the requester to close.'
+                : __('Workorder resolved and closed successfully!'),
             'needs_parts' => __('Marked as needing spare parts.'),
             'hold'        => __('Workorder placed on hold.'),
             default       => __('Resolution applied successfully!'),
@@ -195,8 +210,8 @@ class EngineerManagerResolve extends Action
 
         $isEM = $user->hasRole('engineer_manager');
         // Admin override on all non-Corrective types so the request never gets stuck.
-        $isAdminOverride = ($user->hasRole('admin') || $user->hasRole('superadmin'))
-            && in_array($model->type, ['Supply', 'Services', 'PPM']);
+        // The admin runs the system: every step, on every work-order type.
+        $isAdminOverride = $user->hasRole('admin') || $user->hasRole('superadmin');
 
         if (!$isEM && !$isAdminOverride) {
             return false;

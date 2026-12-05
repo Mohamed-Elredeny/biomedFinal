@@ -266,9 +266,9 @@
         function applyVisibility() {
             const shown = FILTERS[currentReport] || [];
             document.querySelectorAll('[data-filter]').forEach(f => f.classList.toggle('hidden', !shown.includes(f.dataset.filter)));
-            // Excel is offered where the report has an Excel twin.
+            // Every report has an Excel twin.
             const xlsx = document.getElementById('xlsxBtn');
-            if (xlsx) xlsx.classList.toggle('hidden', currentReport !== 'inventory');
+            if (xlsx) xlsx.classList.remove('hidden');
         }
         function setQuick(type, el) {
             document.querySelectorAll('.quick-dates .chip').forEach(c => c.classList.remove('active'));
@@ -295,6 +295,7 @@
                 p.set('status',  overrides.status  ?? val('status'));
                 p.set('priority', overrides.priority ?? val('priority'));
                 if (site) p.set('site_id', site);
+                if (overrides.format) p.set('format', overrides.format);
                 return '/reports/workorders-print?' + p.toString();
             }
             if (report === 'equipment') {
@@ -303,16 +304,19 @@
                 const wr = overrides.warranty ?? val('warranty');
                 if (eq) p.set('status', eq);
                 if (wr) p.set('warranty', wr);
+                if (overrides.format) p.set('format', overrides.format);
                 return '/reports/equipment?' + p.toString();
             }
             if (report === 'consumables') {
                 p.set('start_date', from); p.set('end_date', to);
+                if (overrides.format) p.set('format', overrides.format);
                 return '/reports/consumables?' + p.toString();
             }
             if (report === 'consumption') {
                 p.set('from', from); p.set('to', to);
                 p.set('cat', overrides.cat ?? val('cat'));
                 if (site) p.set('site_id', site);
+                if (overrides.format) p.set('format', overrides.format);
                 return '/reports/consumption-print?' + p.toString();
             }
             if (report === 'inventory') {
@@ -326,11 +330,13 @@
                 p.set('from', from); p.set('to', to);
                 p.set('ppm_status', overrides.ppm_status ?? val('ppm_status'));
                 if (site) p.set('site_id', site);
+                if (overrides.format) p.set('format', overrides.format);
                 return '/reports/ppm-print?' + p.toString();
             }
             if (report === 'engineers') {
                 p.set('start_date', from); p.set('end_date', to);
                 if (site) p.set('site_id', site);
+                if (overrides.format) p.set('format', overrides.format);
                 return '/reports/engineers?' + p.toString();
             }
         }

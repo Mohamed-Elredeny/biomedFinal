@@ -109,8 +109,8 @@ class ConfirmByEngineerManager extends Action
 
         $isEM = $user->hasRole('engineer_manager');
         // Admin override on all non-Corrective types so the request never gets stuck.
-        $isAdminOverride = ($user->hasRole('admin') || $user->hasRole('superadmin'))
-            && in_array($model->type, ['Supply', 'Services', 'PPM']);
+        // The admin runs the system: every step, on every work-order type.
+        $isAdminOverride = $user->hasRole('admin') || $user->hasRole('superadmin');
 
         if (!$isEM && !$isAdminOverride) {
             return false;

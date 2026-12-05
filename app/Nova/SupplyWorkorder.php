@@ -1404,6 +1404,11 @@ CSS;
             // DETAIL VIEW — DOCUMENTS
             // ══════════════════════════════════════
             new Panel(__('Documents & Attachments'), [
+                // Extra documents — attachable at any stage, closed included
+                // (action «إضافة مستند / Add Document»).
+                Text::make('مستندات إضافية / Additional documents', function () {
+                    return $this->additionalDocumentsHtml();
+                })->asHtml()->onlyOnDetail(),
                 File::make(__('Shipping Bill - بوليصة الشحن'), 'shipping_bill')
                     ->disk('public')->path('workorders/shipping-bills')->hideWhenCreating()->hideFromIndex()
                     ->canSee(fn($r) => !empty($this->resource->shipping_bill)),
@@ -1464,6 +1469,7 @@ CSS;
             (new ResumeFromHold),
             (new \App\Nova\Actions\PartialIssueSupply),
             (new CloseWorkorderRequest),
+            (new \App\Nova\Actions\AddWorkorderDocument),
         ];
     }
 

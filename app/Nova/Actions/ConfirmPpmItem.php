@@ -55,7 +55,7 @@ class ConfirmPpmItem extends Action
             ];
 
             if (!empty($fields->notes))  $update['notes']  = $fields->notes;
-            if (!empty($fields->photo))  $update['photo']  = $fields->photo;
+            if (!empty($fields->photo))  $update['photo']  = \App\Support\ActionUpload::store($fields->photo, 'ppm-photos');
 
             $item->update($update);
 

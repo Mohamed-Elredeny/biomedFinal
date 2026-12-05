@@ -36,11 +36,11 @@ class ResolveByZoneEngineer extends Action
             ];
 
             if ($fields->engineer_report_pdf) {
-                $data['engineer_report_pdf'] = $fields->engineer_report_pdf;
+                $data['engineer_report_pdf'] = \App\Support\ActionUpload::store($fields->engineer_report_pdf, 'workorders');
             }
 
             if ($fields->shipping_bill) {
-                $data['shipping_bill'] = $fields->shipping_bill;
+                $data['shipping_bill'] = \App\Support\ActionUpload::store($fields->shipping_bill, 'workorders/shipping-bills');
             }
 
             $workorder->update($data);
@@ -72,12 +72,15 @@ class ResolveByZoneEngineer extends Action
 
     public function authorizedToSee(\Illuminate\Http\Request $request)
     {
-        return $request->user()->hasRole('engineer');
+        return $request->user()->hasRole('engineer')
+            || $request->user()->hasRole('admin')
+            || $request->user()->hasRole('superadmin');
     }
 
     public function authorizedToRun(\Illuminate\Http\Request $request, $model)
     {
-        if (!$request->user()->hasRole('engineer')) {
+        $user = $request->user();
+        if (!$user->hasRole('engineer') && !$user->hasRole('admin') && !$user->hasRole('superadmin')) {
             return false;
         }
 

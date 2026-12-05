@@ -56,6 +56,8 @@
 
     function isActivityPage() {
         var p = location.pathname;
+        var at = p.indexOf('/resources/');
+        if (at > 0) p = p.slice(at); // app may live in a sub-folder
         return p.indexOf('/resources/activity-logs') !== -1 &&
                p.replace('/resources/activity-logs', '').replace(/^\/+/, '').length === 0;
     }

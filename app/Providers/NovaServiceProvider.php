@@ -464,130 +464,133 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
                 case 'superadmin':
                     return [
 
+                        // Ordered by how often an admin reaches for it: the daily
+                        // work first, then stock, money, people, and the rarely
+                        // touched set-up screens last. Sub-lists are MenuGroups —
+                        // a section inside a section does not nest in Nova.
+
+                        // ── 1. Overview ─────────────────────────────────────
                         MenuSection::make(__('Dashboards'), [
                             Menuitem::dashboard(Main::class)->name(__('Main Dashboard')),
                             Menuitem::dashboard(EquipmentDashboard::class)->name(__('Equipment Dashboard')),
                             Menuitem::dashboard(PPMDashboard::class)->name(__('PPM Dashboard')),
                         ])->icon('home')->collapsable(),
 
+                        // ── 2. Daily work ───────────────────────────────────
                         MenuSection::make(__('Work Orders'), [
                             MenuItem::resource(CorrectiveWorkorder::class),
                             MenuItem::resource(SupplyWorkorder::class),
                             MenuItem::resource(ServicesWorkorder::class),
+                            MenuItem::resource(PPMWorkorder::class),
                         ])->icon('tag')->collapsable(),
 
-                        // PPM section — two entries only:
-                        //   Ppm           → admin scheduling list + "Add to Current Month PPM" action
-                        //   PpmCycleItem  → current-month device list (engineer + oversight)
-                        // PpmCycle is an internal aggregate; not in the menu.
+                        // Ppm = scheduling list (+ "Add to Current Month PPM");
+                        // PpmCycleItem = this month's device list.
                         MenuSection::make(__('PPM'), [
                             MenuItem::resource(Ppm::class),
                             MenuItem::resource(PpmCycleItemResource::class),
                         ])->icon('view-grid')->collapsable(),
 
-                        // Calibration + Quality Forms together
                         MenuSection::make(__('Calibration / Quality'), [
                             MenuItem::resource(CalibrationResource::class),
                             MenuItem::resource(AuxiliaryInstrumentResource::class),
                             MenuItem::resource(QualityFormResource::class),
                             MenuItem::resource(ServiceProviderEvaluationResource::class),
-                            // The 1027/1·2·3 calibration forms now live inside each
-                            // calibration Quality Form (CAL-001/2/3 → collective print),
-                            // so the standalone "/calibration-forms" tab was removed.
                         ])->icon('shield-check')->collapsable(),
 
-                        MenuSection::make(__('Consumable Requests'), [
-                            MenuItem::resource(InkRequest::class),
-                            MenuItem::resource(TechConsumableRequest::class),
-                            MenuItem::resource(GasRequestResource::class),
-                        ])->icon('beaker')->collapsable(),
+                        MenuSection::resource(Equipment::class)->icon('desktop-computer'),
+
+                        // ── 3. Stock ────────────────────────────────────────
+                        MenuSection::make(__('Inventory'), [
+                            MenuItem::resource(Supply::class),
+                            MenuItem::resource(\App\Nova\StockRequest::class),
+                            MenuItem::resource(\App\Nova\SupplyMovement::class),
+                            MenuItem::resource(SupplyVendorResource::class),
+                        ])->icon('cube')->collapsable(),
 
                         MenuSection::make(__('Ware House Sparepart'), [
-                            MenuItem::resource(Purchaseorder::class),
                             MenuItem::resource(Sparepart::class),
+                            MenuItem::resource(Purchaseorder::class),
                             MenuItem::resource(Takepart::class),
                             MenuItem::resource(Usedpart::class),
                             MenuItem::resource(Returnpart::class),
                             MenuItem::resource(Returnedpart::class),
                         ])->icon('collection')->collapsable(),
 
-                        // المستخلصات — contract value, monthly claims, paid / pending.
-                        MenuSection::resource(\App\Nova\ContractPayment::class)->icon('cash'),
-
-                        MenuSection::make(__('Ware House Supplies'), [
-                            // Inventory module: stock, replenishment requests, ledger.
-                            MenuItem::resource(Supply::class),
-                            MenuItem::resource(\App\Nova\StockRequest::class),
-                            MenuItem::resource(\App\Nova\SupplyMovement::class),
-                            MenuItem::resource(Takesupply::class),
-                            MenuItem::resource(Usedsupply::class),
-                            MenuItem::resource(SupplyVendorResource::class),
-                        ])->icon('collection')->collapsable(),
-
-                        MenuSection::resource(User::class)->icon('user-group'),
-
-                        // متابعة المهندسين - Attendance, Leave, Performance
-                        MenuSection::make(__('Engineer Tracking'), [
-                            MenuItem::resource(LeaveRequestResource::class),
-                            MenuItem::resource(Attendance::class),
-                            MenuItem::resource(EngineerPerformance::class),
-                        ])->icon('user-circle')->collapsable(),
-
-                        // Other: Project Resources, Reports, Archive, Monthly Report, Activity Log
-                        MenuSection::make(__('Other'), [
-                            MenuItem::resource(Equipment::class),
+                        // ── 4. Money and reports ────────────────────────────
+                        MenuSection::make(__('Finance & Reports'), [
+                            MenuItem::link(__('Reports'), '/reports-center'),
+                            MenuItem::resource(\App\Nova\ContractPayment::class),
                             MenuItem::resource(Monthlyreport::class),
+                        ])->icon('chart-bar')->collapsable(),
+
+                        // ── 5. People ───────────────────────────────────────
+                        MenuSection::make(__('People'), [
+                            MenuItem::resource(User::class),
+                            MenuItem::resource(Engineer::class),
+                            MenuItem::resource(Attendance::class),
+                            MenuItem::resource(LeaveRequestResource::class),
+                            MenuItem::resource(EngineerPerformance::class),
+                        ])->icon('user-group')->collapsable(),
+
+                        // ── 6. Set-up (rarely touched) ──────────────────────
+                        MenuSection::make(__('Settings'), [
+                            MenuItem::resource(Project::class),
                             MenuItem::resource(ActivityLog::class),
 
-                            MenuItem::link(__('Reports'), '/reports-center'),
+                            \Laravel\Nova\Menu\MenuGroup::make(__('Locations'), [
+                                MenuItem::resource(Site::class),
+                                MenuItem::resource(Department::class),
+                                MenuItem::resource(Subdepartment::class),
+                                MenuItem::resource(Building::class),
+                                MenuItem::resource(Floor::class),
+                            ])->collapsable(),
 
-                            MenuSection::make(__('Archive'), [
-                                MenuItem::resource(Allworkorder::class),
-                                MenuItem::resource(Retireequipment::class),
-                                MenuItem::resource(Transferedequipment::class),
-                                MenuItem::resource(Canceledpurchaseorder::class),
-                                MenuItem::resource(Allsubcontract::class),
-                            ])->icon('archive')->collapsable(),
+                            \Laravel\Nova\Menu\MenuGroup::make(__('Lookups'), [
+                                MenuItem::resource(Equipname::class),
+                                MenuItem::resource(Manufacturer::class),
+                                MenuItem::resource(Company::class),
+                                MenuItem::resource(Category::class),
+                                MenuItem::resource(Functiongroup::class),
+                                MenuItem::resource(Failurecode::class),
+                                MenuItem::resource(Enggroup::class),
+                                MenuItem::resource(Staff::class),
+                                MenuItem::resource(Checklist::class),
+                                MenuItem::resource(Step::class),
+                                MenuItem::resource(Manual::class),
+                                MenuItem::resource(Certificate::class),
+                            ])->collapsable(),
 
-                            MenuSection::make(__('Project Resources'), [
+                            \Laravel\Nova\Menu\MenuGroup::make(__('Project Resources'), [
                                 MenuItem::resource(Subcontract::class),
                                 MenuItem::resource(Equipsubcontract::class),
+                                MenuItem::resource(Equiprequest::class),
+                            ])->collapsable(),
 
-                                MenuSection::make(__('Resources'), [
-                                    MenuItem::resource(Equiprequest::class),
-                                    MenuItem::resource(Project::class),
-                                    MenuItem::resource(Company::class),
-                                    MenuItem::resource(Equipname::class),
-                                    MenuItem::resource(Manufacturer::class),
-                                    MenuItem::resource(Engineer::class),
-                                    MenuItem::resource(Staff::class),
-                                    MenuItem::resource(Certificate::class),
-                                    MenuItem::resource(Checklist::class),
-                                    MenuItem::resource(Step::class),
-                                    MenuItem::resource(Manual::class),
-                                ])->icon('collection')->collapsable(),
+                            \Laravel\Nova\Menu\MenuGroup::make(__('Roles and Permission'), [
+                                MenuItem::resource(Role::class),
+                                MenuItem::resource(Permission::class),
+                            ])->collapsable(),
+                        ])->icon('cog')->collapsedByDefault(),
 
-                                MenuSection::make(__('Other Resources'), [
-                                    MenuItem::resource(Enggroup::class),
-                                    MenuItem::resource(Category::class),
-                                    MenuItem::resource(Functiongroup::class),
-                                    MenuItem::resource(Failurecode::class),
-                                ])->icon('collection')->collapsable(),
+                        // ── 7. Old records ──────────────────────────────────
+                        MenuSection::make(__('Archive'), [
+                            MenuItem::resource(Allworkorder::class),
+                            MenuItem::resource(Retireequipment::class),
+                            MenuItem::resource(Transferedequipment::class),
+                            MenuItem::resource(Canceledpurchaseorder::class),
+                            MenuItem::resource(Allsubcontract::class),
 
-                                MenuSection::make(__('Locations'), [
-                                    MenuItem::resource(Site::class),
-                                    MenuItem::resource(Department::class),
-                                    MenuItem::resource(Subdepartment::class),
-                                    MenuItem::resource(Building::class),
-                                    MenuItem::resource(Floor::class),
-                                ])->icon('office-building')->collapsable(),
-
-                                MenuSection::make(__('Roles and Permission'), [
-                                    MenuItem::resource(Role::class),
-                                    MenuItem::resource(Permission::class),
-                                ])->icon('key')->collapsable(),
-                            ])->icon('library')->collapsable(),
-                        ])->icon('dots-horizontal')->collapsedByDefault(),
+                            // The request screens the Supply work order replaced —
+                            // kept reachable for their old records.
+                            \Laravel\Nova\Menu\MenuGroup::make(__('Legacy Requests'), [
+                                MenuItem::resource(InkRequest::class),
+                                MenuItem::resource(TechConsumableRequest::class),
+                                MenuItem::resource(GasRequestResource::class),
+                                MenuItem::resource(Takesupply::class),
+                                MenuItem::resource(Usedsupply::class),
+                            ])->collapsable(),
+                        ])->icon('archive')->collapsedByDefault(),
 
                         MenuSection::make(__('Profile'), [
                             MenuItem::make(__('Show Profile'), '/resources/users/' . $request->user()->id),

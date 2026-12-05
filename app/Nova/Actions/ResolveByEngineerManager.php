@@ -36,7 +36,7 @@ class ResolveByEngineerManager extends Action
                                                 }
 
                                                 if ($fields->engineer_report_pdf) {
-                                                                $data['engineer_report_pdf'] = $fields->engineer_report_pdf;
+                                                                $data['engineer_report_pdf'] = \App\Support\ActionUpload::store($fields->engineer_report_pdf, 'workorders');
                                                 }
 
                                                 $workorder->update($data);

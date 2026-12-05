@@ -13,7 +13,11 @@
     var FAB_ID = 'reports-center-fab';
 
     function onReportPage() {
+        // Compare from '/resources/…' on, so the page is recognised whether the
+        // app sits at the domain root or in a sub-folder (…/biomed-app/resources/…).
         var path = location.pathname.replace(/\/+$/, '');
+        var at = path.indexOf('/resources/');
+        if (at > 0) path = path.slice(at);
         return path === '/resources/attendances' || path === '/resources/leave-requests';
     }
 

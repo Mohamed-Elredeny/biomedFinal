@@ -99,7 +99,7 @@ class AssignCompanyAndClose extends Action
             $cal->update([
                 'status'                   => Calibration::STATUS_COMPLETED,
                 'calibration_company_name' => $fields->company_name,
-                'company_attachment_pdf'   => $fields->attachment,
+                'company_attachment_pdf'   => \App\Support\ActionUpload::store($fields->attachment, 'calibrations'),
                 'hold_resumed_at'          => now(),
             ]);
 

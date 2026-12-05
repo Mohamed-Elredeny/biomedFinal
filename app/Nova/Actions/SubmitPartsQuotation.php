@@ -113,7 +113,8 @@ class SubmitPartsQuotation extends Action
             'wo_status' => 'Parts Under Review',
             'parts_quotation' => $fields->notes ?? null,
         ];
-        if (!$workorder->engineer_manager_id) {
+        // An admin stepping in does not become the order's engineer manager.
+        if (!$workorder->engineer_manager_id && auth()->user()->hasRole('engineer_manager')) {
             $updateData['engineer_manager_id'] = auth()->user()->id;
         }
         $workorder->update($updateData);
@@ -388,12 +389,16 @@ JSEND;
 
     public function authorizedToSee(\Illuminate\Http\Request $request)
     {
-        return $request->user()->hasRole('engineer_manager');
+        return $request->user()->hasRole('engineer_manager')
+            || $request->user()->hasRole('admin')
+            || $request->user()->hasRole('superadmin');
     }
 
     public function authorizedToRun(\Illuminate\Http\Request $request, $model)
     {
-        if (!$request->user()->hasRole('engineer_manager') || !$request->user()->canViewWorkorderType($model->type)) {
+        $isAdmin = $request->user()->hasRole('admin') || $request->user()->hasRole('superadmin');
+
+        if (!$isAdmin && (!$request->user()->hasRole('engineer_manager') || !$request->user()->canViewWorkorderType($model->type))) {
             return false;
         }
 
@@ -406,7 +411,7 @@ JSEND;
             return false;
         }
 
-        if ($model->engineer_manager_id && $model->engineer_manager_id !== $request->user()->id) {
+        if (!$isAdmin && $model->engineer_manager_id && $model->engineer_manager_id !== $request->user()->id) {
             return false;
         }
 

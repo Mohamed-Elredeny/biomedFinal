@@ -51,7 +51,7 @@ class ReportPpmIssue extends Action
             ];
 
             if (!empty($fields->photo)) {
-                $update['photo'] = $fields->photo;
+                $update['photo'] = \App\Support\ActionUpload::store($fields->photo, 'ppm-photos');
             }
 
             $item->update($update);

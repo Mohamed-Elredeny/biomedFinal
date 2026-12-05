@@ -1,4 +1,9 @@
 {
+    "Inventory": "المخزون",
+    "Finance & Reports": "المالية والتقارير",
+    "People": "المستخدمون والمهندسون",
+    "Lookups": "البيانات الأساسية",
+    "Legacy Requests": "طلبات قديمة",
     "Actions": "الإجراءات",
     "Details": "التفاصيل",
     "If you did not request a password reset, no further action is required.": "إذا لم تطلب إعادة تعيين كلمة المرور ، فلا يلزم اتخاذ أي إجراء آخر",

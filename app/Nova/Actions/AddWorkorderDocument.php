@@ -23,11 +23,18 @@ class AddWorkorderDocument extends Action
 
     public function handle(ActionFields $fields, Collection $models)
     {
+        // Nova hands an action the raw upload, not a stored path — store it once.
+        $path = \App\Support\ActionUpload::store($fields->file, 'workorders/documents');
+
+        if (! $path) {
+            return Action::danger('تعذّر حفظ الملف / The file could not be saved.');
+        }
+
         foreach ($models as $workorder) {
             WorkorderDocument::create([
                 'workorder_id' => $workorder->id,
                 'title'        => $fields->title,
-                'file'         => $fields->file,
+                'file'         => $path,
                 'uploaded_by'  => auth()->id(),
             ]);
         }
@@ -55,6 +62,8 @@ class AddWorkorderDocument extends Action
 
     public function authorizedToRun(\Illuminate\Http\Request $request, $model)
     {
-        return $this->authorizedToSee($request) && $model->type === 'Corrective';
+        // Every work-order type: PPM, Supply and Services pick up invoices and
+        // reports along the way just as Corrective does.
+        return $this->authorizedToSee($request);
     }
 }

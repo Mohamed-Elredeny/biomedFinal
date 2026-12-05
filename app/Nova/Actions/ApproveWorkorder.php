@@ -61,7 +61,7 @@ class ApproveWorkorder extends Action
                 }
                 return Action::danger(__('This workorder type does not require Engineer Manager approval via this action.'));
             } elseif ($user->hasRole('admin') || $user->hasRole('superadmin') || $user->hasRole('admin_sector') || $user->hasRole('admin_site')) {
-                $isAdminOverride = $workorder->type !== 'Corrective';
+                $isAdminOverride = true; // the admin may stand in for the manager on every type
 
                 if (!$isAdminOverride && !$workorder->approved_at_manager) {
                     return Action::danger(__('Manager must approve first.'));

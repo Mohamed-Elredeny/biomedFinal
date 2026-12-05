@@ -5,7 +5,11 @@
     var MODAL_ID   = 'reports-print-modal';
 
     function pageKind() {
+        // Compare from '/resources/…' on, so the page is recognised whether the
+        // app sits at the domain root or in a sub-folder (…/biomed-app/resources/…).
         var path = location.pathname.replace(/\/+$/, '');
+        var at = path.indexOf('/resources/');
+        if (at > 0) path = path.slice(at);
         if (path === '/resources/attendances') return 'attendance';
         if (path === '/resources/leave-requests') return 'leave-requests';
         return null;

@@ -35,7 +35,7 @@ class ApproveExternalParts extends Action
             if ($fields->action === 'approve') {
                 $workorder->update([
                     'wo_status' => 'Parts Approved',
-                    'admin_approval_document' => $fields->admin_approval_document,
+                    'admin_approval_document' => \App\Support\ActionUpload::store($fields->admin_approval_document, 'workorder-documents'),
                     'approved_by_engineer_manager' => auth()->user()->id,
                     'approved_at_engineer_manager' => now(),
                     'parts_approved_at' => now(),

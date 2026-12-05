@@ -342,6 +342,36 @@ class ReportPrintController extends Controller
             'PPM'        => 'PPM / وقائية',
         ];
 
+        // Excel twin of the PDF — same rows, same columns.
+        if ($request->input('format') === 'xlsx') {
+            $rows = [];
+            foreach ($workorders->values() as $i => $wo) {
+                $woSite = $wo->site ?? optional($wo->equipment)->site;
+                $rows[] = [
+                    $i + 1,
+                    $wo->id,
+                    ($typeLabels[$wo->type] ?? $wo->type) . ($wo->type === 'Supply' && $wo->supply_type ? ' (' . $wo->supply_type . ')' : ''),
+                    $wo->priority,
+                    $wo->wo_status,
+                    optional($wo->equipment)->code,
+                    optional(optional($wo->equipment)->equipname)->name_en ?? optional($wo->equipment)->model,
+                    $woSite ? ($woSite->name_ar ?: $woSite->name_en) : null,
+                    optional($wo->wo_date)->format('Y-m-d'),
+                    optional($wo->closed_at)->format('Y-m-d'),
+                    optional($wo->engineer)->name_en,
+                    $wo->parts_units ?: null,
+                    $wo->parts_cost ?: null,
+                    trim(($wo->is_delayed ? 'Delayed ' : '') . ($wo->is_urgent ? 'Urgent' : '')),
+                ];
+            }
+
+            return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\ArrayReportExport(
+                ['#', 'WO #', 'Type / النوع', 'Priority / الأولوية', 'Status / الحالة', 'Code / الكود', 'Equipment / الجهاز', 'Zone / المنطقة',
+                    'Date / التاريخ', 'Closed / الإغلاق', 'Engineer / المهندس', 'Parts / القطع', 'Parts cost SAR / تكلفة القطع', 'Flags'],
+                $rows
+            ), 'workorders-report-' . $label . '.xlsx');
+        }
+
         $pdf = PDF::loadView('reports.workorders-report', [
             'workorders'  => $workorders,
             'project'     => Project::first(),
@@ -503,6 +533,26 @@ class ReportPrintController extends Controller
             $zoneName = $site ? ($site->name_ar ?: $site->name_en ?: ('Site #' . $siteId)) : ('Site #' . $siteId);
         }
 
+        // Excel: one row per item (overall), then one per item per region.
+        if ($request->input('format') === 'xlsx') {
+            $rows = [];
+            foreach ($sections as $section) {
+                foreach ($section['items'] as $item) {
+                    $rows[] = [$section['label'], 'الكل / All regions', $item['name'], $item['req'], $item['del'], max(0, $item['req'] - $item['del'])];
+                }
+                foreach ($section['regions'] as $region) {
+                    foreach ($region['items'] as $item) {
+                        $rows[] = [$section['label'], $region['name'], $item['name'], $item['req'], $item['del'], max(0, $item['req'] - $item['del'])];
+                    }
+                }
+            }
+
+            return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\ArrayReportExport(
+                ['Category / الفئة', 'Region / المنطقة', 'Item / الصنف', 'Requested / المطلوب', 'Delivered / المستلم', 'Pending / قيد التوريد'],
+                $rows
+            ), 'consumption-report-' . $cat . '-' . $label . '.xlsx');
+        }
+
         $pdf = PDF::loadView('reports.consumption-report', [
             'sections'    => $sections,
             'categories'  => $categories,
@@ -611,6 +661,35 @@ class ReportPrintController extends Controller
             'confirmed' => 'مؤكدة / Confirmed',
             'issue'     => 'بها ملاحظة / Issue',
         ];
+
+        if ($request->input('format') === 'xlsx') {
+            $excel = [];
+            foreach ($rows as $i => $it) {
+                $eq = $it->equipment;
+                $excel[] = [
+                    $i + 1,
+                    optional($eq)->code,
+                    optional(optional($eq)->equipname)->name_en ?? optional($eq)->model,
+                    optional(optional($eq)->site)->name_ar ?? optional(optional($eq)->site)->name_en,
+                    optional($it->engineer)->name_ar ?? optional($it->engineer)->name_en,
+                    optional($it->cycle)->label,
+                    $statusLabels[$it->status] ?? $it->status,
+                    $it->status === 'confirmed' && $it->confirmed_at ? \Carbon\Carbon::parse($it->confirmed_at)->format('Y-m-d') : null,
+                    $it->status === 'issue' ? $it->issue_note : $it->notes,
+                ];
+            }
+
+            return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\ArrayReportExport(
+                ['#', 'Code / كود الجهاز', 'Device / اسم الجهاز', 'Region / المنطقة', 'Engineer / المهندس', 'Month / الشهر',
+                    'Status / الحالة', 'Confirmed on / تاريخ التأكيد', 'Note / ملاحظة'],
+                $excel
+            ), 'ppm-report-' . $label . '.xlsx');
+        }
+
+        // A full year is 3,000+ rows — more HTML than mPDF's regex pass accepts
+        // by default ("larger than pcre.backtrack_limit"), which was a 500.
+        @ini_set('pcre.backtrack_limit', '20000000');
+        @set_time_limit(300);
 
         $pdf = PDF::loadView('reports.ppm-report', [
             'rows'         => $rows,

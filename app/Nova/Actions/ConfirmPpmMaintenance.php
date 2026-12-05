@@ -70,7 +70,7 @@ class ConfirmPpmMaintenance extends Action
             }
 
             if ($fields->photo) {
-                $update['user_attachment'] = $fields->photo;
+                $update['user_attachment'] = \App\Support\ActionUpload::store($fields->photo, 'workorders/ppm-photos');
             }
 
             $workorder->update($update);
