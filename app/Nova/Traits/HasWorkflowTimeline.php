@@ -628,6 +628,45 @@ CSS;
         return !in_array($wo->wo_status, ['Closed']);
     }
 
+    /** Needed parts against the warehouse: requested / issued / still owed / on hand. */
+    protected function partsStockHtml(): string
+    {
+        $wo = $this->resource;
+        $rows = $wo ? \App\Support\Inventory::availability($wo) : [];
+        if (! $rows) {
+            return '<span style="color:#9ca3af">لا توجد قطع غيار مطلوبة لهذا الأمر / no parts requested</span>';
+        }
+
+        $th = 'padding:8px 10px;text-align:start;font-size:12px;border-bottom:1px solid rgba(148,163,184,.35)';
+        $td = 'padding:8px 10px;font-size:13px;border-bottom:1px solid rgba(148,163,184,.18)';
+
+        $html = '<table style="width:100%;border-collapse:collapse"><thead><tr>'
+            . '<th style="' . $th . '">القطعة / Part</th>'
+            . '<th style="' . $th . '">المطلوب / Needed</th>'
+            . '<th style="' . $th . '">المصروف / Issued</th>'
+            . '<th style="' . $th . '">بالمخزن / On hand</th>'
+            . '<th style="' . $th . '">الحالة / Status</th></tr></thead><tbody>';
+
+        foreach ($rows as $row) {
+            if ($row['remaining'] === 0) {
+                [$label, $color] = ['تم الصرف / Issued', '#10b981'];
+            } elseif ($row['short']) {
+                [$label, $color] = ['غير متوفر بالمخزن / Not in stock', '#ef4444'];
+            } else {
+                [$label, $color] = ['متوفر / In stock', '#10b981'];
+            }
+
+            $html .= '<tr><td style="' . $td . '">' . e($row['name']) . '</td>'
+                . '<td style="' . $td . '">' . $row['requested'] . '</td>'
+                . '<td style="' . $td . '">' . $row['issued'] . '</td>'
+                . '<td style="' . $td . ';font-weight:600;color:' . ($row['on_hand'] <= 0 ? '#ef4444' : 'inherit') . '">' . $row['on_hand'] . '</td>'
+                . '<td style="' . $td . ';font-weight:600;color:' . $color . '">' . $label . '</td></tr>';
+        }
+
+        return $html . '</tbody></table>'
+            . '<div style="margin-top:6px;font-size:12px;color:#9ca3af">تُحجز القطع عند اعتماد عرض السعر وتُخصم من المخزن عند تأكيد التركيب. / Held when the quotation is approved, issued when installation is confirmed.</div>';
+    }
+
     /**
      * Documents attached through «إضافة مستند / Add Document», newest first.
      * A row whose file was never really stored (uploads made before the fix

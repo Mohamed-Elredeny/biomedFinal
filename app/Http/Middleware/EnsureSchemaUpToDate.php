@@ -30,6 +30,7 @@ class EnsureSchemaUpToDate
         'database/migrations/2026_11_30_000300_add_documents_and_deductions_to_workorders.php',
         'database/migrations/2026_12_06_000000_create_printer_models_table.php',
         'database/migrations/2026_12_06_000100_corrective_requester_closure.php',
+        'database/migrations/2026_12_06_000200_spare_parts_into_inventory.php',
     ];
 
     public function handle(Request $request, Closure $next)

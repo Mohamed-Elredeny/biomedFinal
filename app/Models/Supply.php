@@ -35,6 +35,15 @@ class Supply extends Model
         // A quantity typed straight into the Nova form still has to leave a
         // trace in the ledger. Inventory::move() mutes these hooks because it
         // writes its own, better-described movement.
+        // Spare parts: the `spareparts` row follows this one (see Inventory).
+        // Registered before the ledger hooks and independent of $muted.
+        static::created(fn (Supply $supply) => Inventory::ready() && Inventory::mirrorToSparepart($supply));
+        static::updated(function (Supply $supply) {
+            if (Inventory::ready() && $supply->wasChanged('qty')) {
+                Inventory::mirrorToSparepart($supply);
+            }
+        });
+
         static::created(function (Supply $supply) {
             if (Inventory::$muted || ! Inventory::ready() || (int) $supply->qty === 0) {
                 return;

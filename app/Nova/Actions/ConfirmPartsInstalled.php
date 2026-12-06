@@ -24,6 +24,10 @@ class ConfirmPartsInstalled extends Action
         $user = request()->user();
 
         foreach ($models as $workorder) {
+            if ($blocked = \App\Support\Inventory::blockingMessage($workorder)) {
+                return Action::danger($blocked);
+            }
+
             $workorder->update([
                 'wo_status' => 'Parts Installed',
                 'parts_installed_at' => now(),

@@ -119,13 +119,31 @@ class SubmitPartsQuotation extends Action
         }
         $workorder->update($updateData);
 
+        // Inventory: whatever the warehouse cannot cover becomes a stock request.
+        try {
+            \App\Support\Inventory::requestShortages($workorder->fresh());
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Stock request for WO ' . $workorder->id . ' failed: ' . $e->getMessage());
+        }
+
         return Action::message(__('Parts quotation submitted! Subtotal: ') . number_format($result['subtotal'], 2) . ' SAR | Tax: ' . number_format($result['tax'], 2) . ' SAR | Total: ' . number_format($result['total'], 2) . ' SAR');
     }
 
     public function fields(NovaRequest $request)
     {
         try {
-            $spareparts = Sparepart::select('id', 'name_en', 'price')->orderBy('name_en')->get();
+            $spareparts = Sparepart::select('id', 'name_en', 'price', 'qty')->orderBy('name_en')->get();
+
+            // What a NEW request can count on: on hand less what approved
+            // orders are already holding.
+            if (\App\Support\Inventory::ready()) {
+                $held = \App\Support\Inventory::reserved();
+                $rows = \App\Models\Supply::where('category', 'sparepart')->get(['id', 'item_key', 'qty'])->keyBy('item_key');
+                $spareparts->each(function ($part) use ($held, $rows) {
+                    $row = $rows['sp:' . $part->id] ?? null;
+                    $part->stock = $row ? max(0, (int) $row->qty - (int) ($held[$row->id] ?? 0)) : (int) $part->qty;
+                });
+            }
 
             $workorderId = $request->resourceId;
             if (!$workorderId && $request->query('resources')) {
@@ -285,7 +303,7 @@ var L=JSON.parse(d.dataset.l);
 var P=[],ni=1;
 
 var opts='<option value="">-- '+L.sel+' --</option><option value="new">+ '+L['new']+'</option>';
-SP.forEach(function(s){opts+='<option value="'+s.id+'">'+E(s.name_en)+'</option>';});
+SP.forEach(function(s){var st=(typeof s.stock==='number')?(s.stock>0?' \u2014 \u0627\u0644\u0645\u062a\u0648\u0641\u0631: '+s.stock:' \u2014 \u063a\u064a\u0631 \u0645\u062a\u0648\u0641\u0631 \u0628\u0627\u0644\u0645\u062e\u0632\u0646'):'';opts+='<option value="'+s.id+'">'+E(s.name_en)+st+'</option>';});
 
 if(EX.length){
 EX.forEach(function(p){P.push({i:ni++,s:String(p.sparepart_id||(p.name_en?'new':'')),n:p.name_en||'',p:p.part_price||'',q:p.need_qty||1,t:p.note||'',x:p.has_tax||false});});

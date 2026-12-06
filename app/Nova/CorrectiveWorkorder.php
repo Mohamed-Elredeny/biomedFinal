@@ -563,6 +563,13 @@ class CorrectiveWorkorder extends Resource
                     ->canSee(fn($r) => !$this->isUserOrManager($r)),
             ]),
 
+            new Panel('قطع الغيار والمخزون / Parts & stock', [
+                Text::make(' ', function () {
+                    return $this->partsStockHtml();
+                })->asHtml()->onlyOnDetail()
+                    ->canSee(fn($r) => !$this->isUserOrManager($r)),
+            ]),
+
             // ── RELATED DATA ──
             HasMany::make(__('Needed Part'), 'needparts', Needpart::class)
                 ->canSee(fn($request) => in_array($this->resource->wo_status, [

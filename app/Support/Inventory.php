@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Setting;
+use App\Models\Sparepart;
 use App\Models\StockRequest;
 use App\Models\Store;
 use App\Models\Supply;
@@ -30,6 +31,12 @@ use Illuminate\Support\Facades\Schema;
  *    while the warehouse is short. With it off the module only keeps count, and
  *    a balance may go negative to show what was issued without being recorded.
  *
+ *  - SPARE PARTS are warehouse items too (category `sparepart`, item_key
+ *    "sp:{spareparts.id}"). The `spareparts` table stays as the catalogue the
+ *    purchase-order / take-part screens hang off, and its `qty` is kept equal
+ *    to the warehouse balance (syncSparepart / mirrorToSparepart). A repair
+ *    order's needed parts are its lines: held from the moment the quotation is
+ *    approved, issued when the parts are installed.
  *  - RESERVATION: from the moment a manager approves a request until it is
  *    closed, what it still needs is held for it. Nothing is written for that —
  *    reserved() derives it from the open approved orders — so it can never
@@ -48,6 +55,7 @@ class Inventory
         'gas'        => 'غازات / Gas',
         'consumable' => 'مستهلكات / Consumables',
         'other'      => 'أخرى / Other',
+        'sparepart'  => 'قطع غيار / Spare parts',
         'general'    => 'عام / General',
     ];
 
@@ -177,6 +185,10 @@ class Inventory
      */
     public static function linesFor(Workorder $wo): array
     {
+        if (in_array($wo->type, self::PARTS_TYPES, true)) {
+            return self::partLinesFor($wo);
+        }
+
         if ($wo->type !== 'Supply') {
             return [];
         }
@@ -267,6 +279,217 @@ class Inventory
         return $lines;
     }
 
+    /** Work-order types whose stock lines are their needed spare parts. */
+    public const PARTS_TYPES = ['Corrective', 'PPM'];
+
+    /** Does the warehouse follow this kind of order at all? */
+    public static function tracks(Workorder $wo): bool
+    {
+        return $wo->type === 'Supply' || in_array($wo->type, self::PARTS_TYPES, true);
+    }
+
+    /** A repair order's needed parts (from the parts quotation), one line per part. */
+    private static function partLinesFor(Workorder $wo): array
+    {
+        if (! $wo->exists) {
+            return [];
+        }
+
+        $lines = [];
+        foreach ($wo->needparts()->whereNotNull('sparepart_id')->get() as $need) {
+            $qty = (int) $need->need_qty;
+            if ($qty <= 0) {
+                continue;
+            }
+
+            $key = 'sp:' . $need->sparepart_id;
+            $id = 'sparepart|' . $key;
+
+            if (isset($lines[$id])) {
+                $lines[$id]['qty'] += $qty;
+
+                continue;
+            }
+
+            $lines[$id] = [
+                'category' => 'sparepart',
+                'key'      => $key,
+                'group'    => null,
+                'variant'  => null,
+                'name_en'  => (string) $need->name_en,
+                'name_ar'  => (string) $need->name_en,
+                'qty'      => $qty,
+            ];
+        }
+
+        return $lines;
+    }
+
+    /**
+     * When does this order start holding stock, or null if it holds none?
+     *  - Supply: from its manager's approval until it is closed.
+     *  - Repair / PPM: while its parts quotation is approved and the parts are
+     *    not installed yet (after that they have been issued).
+     */
+    public static function claimAt(Workorder $wo): ?\DateTimeInterface
+    {
+        // Only the moment the claim began — whether the order STILL holds stock
+        // is decided by reserved()'s own query. That matters while an order is
+        // being closed / installed: its status has already changed, and it
+        // must keep its place in the queue for that last check.
+        if ($wo->type === 'Supply') {
+            return $wo->approval_status !== 'Rejected' ? ($wo->approved_at_manager ?: null) : null;
+        }
+
+        if (in_array($wo->type, self::PARTS_TYPES, true)
+            && in_array($wo->wo_status, ['Parts Approved', 'Parts Installed'], true)) {
+            return $wo->parts_approved_at ?: $wo->updated_at;
+        }
+
+        return null;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Spare parts ↔ warehouse
+    // ─────────────────────────────────────────────────────────────
+
+    /** True while one side is being written from the other — stops the echo. */
+    public static bool $syncing = false;
+
+    /** The warehouse row of a spare part, created (with the part's quantity) if missing. */
+    public static function supplyForSparepart(Sparepart $part): Supply
+    {
+        $supply = Supply::where('category', 'sparepart')->where('item_key', 'sp:' . $part->id)->first();
+
+        if ($supply) {
+            return $supply;
+        }
+
+        $was = self::$syncing;
+        self::$syncing = true;
+        try {
+            $supply = self::createItem([
+                'category'    => 'sparepart',
+                'item_key'    => 'sp:' . $part->id,
+                'name_en'     => mb_substr((string) $part->name_en, 0, 255),
+                'name_ar'     => mb_substr((string) ($part->name_ar ?: $part->name_en), 0, 255),
+                'part_number' => $part->part_number,
+                'part_code'   => $part->part_code,
+                'price'       => (float) $part->price,
+                'min_qty'     => (int) $part->min_qty,
+                'unit'        => $part->unit ?: 'Each',
+                'location'    => $part->location,
+                'qty'         => 0,
+            ]);
+        } finally {
+            self::$syncing = $was;
+        }
+
+        if ((int) $part->qty !== 0) {
+            self::move($supply, (int) $part->qty, 'opening', null, 'رصيد قطعة الغيار / spare-part balance');
+        }
+
+        return $supply;
+    }
+
+    /**
+     * A spare part was saved (its own screen, a take-part, a purchase order):
+     * carry its details and its quantity over to the warehouse row. A quantity
+     * that differs is written to the ledger as an adjustment.
+     */
+    public static function syncSparepart(Sparepart $part): void
+    {
+        if (self::$syncing || ! self::ready()) {
+            return;
+        }
+
+        $supply = self::supplyForSparepart($part);
+
+        $was = self::$syncing;
+        self::$syncing = true;
+        $muted = self::$muted;
+        self::$muted = true;
+        try {
+            $supply->fill([
+                'name_en'     => mb_substr((string) $part->name_en, 0, 255),
+                'name_ar'     => mb_substr((string) ($part->name_ar ?: $part->name_en), 0, 255),
+                'part_number' => $part->part_number,
+                'part_code'   => $part->part_code,
+                'price'       => (float) $part->price,
+                'min_qty'     => (int) $part->min_qty,
+                'location'    => $part->location,
+            ]);
+            if ($supply->isDirty()) {
+                $supply->save();
+            }
+
+            if ((int) $part->qty !== (int) $supply->qty) {
+                self::move($supply, (int) $part->qty - (int) $supply->qty, 'adjust', null, 'تعديل من شاشة قطع الغيار / changed on the spare-parts side');
+            }
+        } finally {
+            self::$muted = $muted;
+            self::$syncing = $was;
+        }
+    }
+
+    /**
+     * A warehouse row of category `sparepart` changed: keep the spare part's
+     * own quantity equal to it, creating the spare part if the row is new
+     * (added from the inventory screen or the stocktake import).
+     */
+    public static function mirrorToSparepart(Supply $supply): void
+    {
+        if ($supply->category !== 'sparepart' || self::$syncing) {
+            return;
+        }
+
+        $was = self::$syncing;
+        self::$syncing = true;
+        try {
+            if (! str_starts_with((string) $supply->item_key, 'sp:')) {
+                $part = new Sparepart();
+                $part->forceFill([
+                    'name_en'     => $supply->name_en,
+                    'name_ar'     => $supply->name_ar ?: $supply->name_en,
+                    'part_number' => $supply->part_number,
+                    'part_code'   => $supply->part_code,
+                    'qty'         => (int) $supply->qty,
+                    'min_qty'     => (int) $supply->min_qty,
+                    'price'       => (float) $supply->price,
+                    'unit'        => $supply->unit ?: 'Each',
+                    'location'    => $supply->location,
+                ])->saveQuietly();
+
+                DB::table('supplies')->where('id', $supply->id)->update(['item_key' => 'sp:' . $part->id]);
+                $supply->item_key = 'sp:' . $part->id;
+
+                return;
+            }
+
+            DB::table('spareparts')->where('id', (int) substr($supply->item_key, 3))->update([
+                'qty'        => (int) $supply->qty,
+                'updated_at' => now(),
+            ]);
+        } finally {
+            self::$syncing = $was;
+        }
+    }
+
+    /** Gives every spare part its warehouse row. Idempotent. @return int rows created */
+    public static function syncAllSpareparts(): int
+    {
+        if (! self::ready()) {
+            return 0;
+        }
+
+        $before = Supply::where('category', 'sparepart')->count();
+        foreach (Sparepart::orderBy('id')->get() as $part) {
+            self::supplyForSparepart($part);
+        }
+
+        return Supply::where('category', 'sparepart')->count() - $before;
+    }
+
     private static function inkName(string $ink, string $color, string $lang): string
     {
         $prefix = $lang === 'ar' ? 'حبر ' : 'Ink ';
@@ -286,6 +509,10 @@ class Inventory
 
         if ($supply || ! $create) {
             return $supply;
+        }
+
+        if ($line['category'] === 'sparepart' && ($part = Sparepart::find((int) substr($line['key'], 3)))) {
+            return self::supplyForSparepart($part);
         }
 
         return self::createItem([
@@ -357,15 +584,6 @@ class Inventory
         return SupplyMovement::where('workorder_id', $wo->id)->whereIn('type', ['out', 'return']);
     }
 
-    /** Does an order hold a reservation? Approved by its manager, still open. */
-    private static function reserves(Workorder $wo): bool
-    {
-        return $wo->type === 'Supply'
-            && $wo->approved_at_manager !== null
-            && $wo->approval_status !== 'Rejected'
-            && ! in_array($wo->wo_status, ['Closed', 'Rejected'], true);
-    }
-
     /**
      * Quantity held for open approved orders, per item (supply_id => qty):
      * for each such order, what it asked for less what it has already been
@@ -386,19 +604,37 @@ class Inventory
             return $cache[$cacheKey];
         }
 
-        $orders = Workorder::where('type', 'Supply')
-            ->whereNotNull('approved_at_manager')
-            ->where(fn ($q) => $q->whereNull('approval_status')->orWhere('approval_status', '!=', 'Rejected'))
-            ->whereNotIn('wo_status', ['Closed', 'Rejected'])
+        // Candidates: approved, still-open Supply requests, and repair / PPM
+        // orders whose parts quotation is approved but not installed yet.
+        $orders = Workorder::query()
+            ->where(function ($q) {
+                $q->where(fn ($supply) => $supply
+                        ->where('type', 'Supply')
+                        ->whereNotNull('approved_at_manager')
+                        ->where(fn ($a) => $a->whereNull('approval_status')->orWhere('approval_status', '!=', 'Rejected'))
+                        ->whereNotIn('wo_status', ['Closed', 'Rejected']))
+                    ->orWhere(fn ($parts) => $parts
+                        ->whereIn('type', self::PARTS_TYPES)
+                        ->where('wo_status', 'Parts Approved'));
+            })
             ->when($exceptWorkorderId, fn ($q) => $q->where('id', '!=', $exceptWorkorderId))
-            // Earlier approval wins; two orders approved in the same second are
-            // ranked by id, so the answer never depends on which one asks.
-            ->when($approvedBefore, fn ($q) => $q->where(fn ($older) => $older
-                ->where('approved_at_manager', '<', $approvedBefore)
-                ->orWhere(fn ($tie) => $tie
-                    ->where('approved_at_manager', '=', $approvedBefore)
-                    ->when($exceptWorkorderId, fn ($t) => $t->where('id', '<', $exceptWorkorderId)))))
-            ->get();
+            ->get()
+            // Earlier claim wins; two claims in the same second are ranked by
+            // id, so the answer never depends on which order asks.
+            ->filter(function (Workorder $order) use ($approvedBefore, $exceptWorkorderId) {
+                $claim = self::claimAt($order);
+                if (! $claim) {
+                    return false;
+                }
+                if (! $approvedBefore) {
+                    return true;
+                }
+                $a = $claim->getTimestamp();
+                $b = $approvedBefore->getTimestamp();
+
+                return $a < $b || ($a === $b && $exceptWorkorderId && $order->id < $exceptWorkorderId);
+            })
+            ->values();
 
         $issued = SupplyMovement::whereIn('workorder_id', $orders->pluck('id'))
             ->whereIn('type', ['out', 'return'])
@@ -447,7 +683,7 @@ class Inventory
         // and yields to every approved order.
         $heldByOthers = self::reserved(
             $wo->exists ? $wo->id : null,
-            $wo->approved_at_manager ?: null
+            self::claimAt($wo)
         );
 
         $rows = [];
@@ -495,7 +731,7 @@ class Inventory
      */
     public static function blockingMessage(Workorder $wo): ?string
     {
-        if ($wo->type !== 'Supply' || ! self::enforced()) {
+        if (! self::tracks($wo) || ! self::enforced()) {
             return null;
         }
 
@@ -509,8 +745,8 @@ class Inventory
             $short
         );
 
-        return 'لا يمكن إغلاق الطلب — الكمية غير متوفرة في المخزن: ' . implode('، ', $parts)
-            . ' / Not enough stock in the warehouse to close this request.';
+        return 'الكمية غير متوفرة في المخزن: ' . implode('، ', $parts)
+            . ' / Not enough stock in the warehouse for this order.';
     }
 
     /**
@@ -780,7 +1016,7 @@ class Inventory
      */
     public static function dispense(Workorder $wo, bool $partial = false): int
     {
-        if (! self::ready() || $wo->type !== 'Supply') {
+        if (! self::ready() || ! self::tracks($wo)) {
             return 0;
         }
 
@@ -794,7 +1030,7 @@ class Inventory
 
                 if ($partial) {
                     // What is on the shelf, less what earlier-approved orders hold.
-                    $older = self::reserved($wo->id, $wo->approved_at_manager ?: null);
+                    $older = self::reserved($wo->id, self::claimAt($wo));
                     $remaining = min($remaining, max(0, (int) $supply->fresh()->qty - (int) ($older[$supply->id] ?? 0)));
                 }
 
@@ -811,7 +1047,7 @@ class Inventory
     /** Puts back whatever a reopened order had taken. */
     public static function restore(Workorder $wo): void
     {
-        if (! self::ready() || $wo->type !== 'Supply') {
+        if (! self::ready() || ! self::tracks($wo)) {
             return;
         }
 
@@ -838,14 +1074,14 @@ class Inventory
      */
     public static function requestShortages(Workorder $wo): ?StockRequest
     {
-        if (! self::ready() || $wo->type !== 'Supply' || self::isDispensed($wo)) {
+        if (! self::ready() || ! self::tracks($wo) || self::isDispensed($wo)) {
             return null;
         }
 
         // Short = still to issue, less what the warehouse can give THIS order
         // (on hand minus what other approved orders are already holding).
         $issued = self::issuedFor($wo);
-        $heldByOthers = self::reserved($wo->exists ? $wo->id : null, $wo->approved_at_manager ?: null);
+        $heldByOthers = self::reserved($wo->exists ? $wo->id : null, self::claimAt($wo));
 
         $short = [];
         foreach (self::linesFor($wo) as $line) {

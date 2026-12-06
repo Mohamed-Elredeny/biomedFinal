@@ -11,6 +11,22 @@ class Sparepart extends Model
     use HasFactory;
     protected $guarded = [];
 
+    /**
+     * Spare parts are warehouse items: whatever changes here (its own screen,
+     * a take-part, a purchase order) is carried to the inventory, so there is
+     * one stock figure and one ledger. See App\Support\Inventory.
+     */
+    protected static function booted(): void
+    {
+        static::saved(function (Sparepart $part) {
+            try {
+                \App\Support\Inventory::syncSparepart($part);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('Spare part ' . $part->id . ' could not be synced to the inventory: ' . $e->getMessage());
+            }
+        });
+    }
+
     // public function getImagePathAttribute()
     // {
     //     return asset('uploads/sparepart_images/' . $this->image);

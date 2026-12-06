@@ -288,6 +288,12 @@ class Workorder extends Model
                 }
 
                 if ($status === 'Parts Installed') {
+                    // Inventory: installing the parts issues them, so with
+                    // enforcement on they have to be in the warehouse.
+                    if ($blocked = \App\Support\Inventory::blockingMessage($workorder)) {
+                        throw new \Exception($blocked);
+                    }
+
                     $workorder->parts_installed_at = now();
                     $workorder->parts_installed_by = $workorder->parts_installed_by ?: auth()->id();
                 }
@@ -334,6 +340,25 @@ class Workorder extends Model
                 \App\Support\Inventory::requestShortages($workorder);
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::error('Inventory stock request failed for WO ' . $workorder->id . ': ' . $e->getMessage());
+            }
+        });
+
+        // Repair / PPM: the needed parts are issued when they are installed, and
+        // go back if the order returns to an earlier parts stage.
+        static::updated(function ($workorder) {
+            if (! in_array($workorder->type, \App\Support\Inventory::PARTS_TYPES, true) || ! $workorder->wasChanged('wo_status')) {
+                return;
+            }
+
+            try {
+                if ($workorder->wo_status === 'Parts Installed') {
+                    \App\Support\Inventory::dispense($workorder);
+                } elseif (in_array($workorder->wo_status, ['Need Parts', 'External Parts Requested', 'Parts Under Review', 'Parts Approved'], true)
+                    && $workorder->getOriginal('wo_status') === 'Parts Installed') {
+                    \App\Support\Inventory::restore($workorder);
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('Inventory sync failed for WO ' . $workorder->id . ': ' . $e->getMessage());
             }
         });
 
