@@ -703,16 +703,16 @@ class SupplyWorkorder extends Resource
 .wos-section{border-bottom:1px solid var(--panel-border)}
 .wos-section-title{padding:12px 22px 6px;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
 .wos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0}
-.wos-cell{padding:12px 22px;border-left:1px solid var(--panel-border)}
+.wos-cell{padding:12px 22px;text-align:center;border-left:1px solid var(--panel-border)}
 .wos-cell:first-child{border-left:none}
 .wos-lbl{font-size:10px;color:var(--panel-text-dim);text-transform:uppercase;letter-spacing:.8px;margin-bottom:3px;font-weight:700}
 .wos-val{font-size:14px;color:var(--panel-text);font-weight:500;word-break:break-word}
-.wos-desc{padding:14px 22px;border-bottom:1px solid var(--panel-border)}
+.wos-desc{padding:14px 22px;text-align:center;border-bottom:1px solid var(--panel-border)}
 .wos-desc-lbl{font-size:10px;color:var(--panel-text-dim);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;font-weight:700}
 .wos-desc-val{font-size:13px;color:var(--panel-text-muted);line-height:1.6}
 .wos-gas-tbl{width:100%;border-collapse:collapse;margin:4px 0 8px}
-.wos-gas-tbl th{padding:8px 22px;text-align:left;font-size:10px;color:var(--panel-text-dim);font-weight:700;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--panel-border)}
-.wos-gas-tbl td{padding:10px 22px;font-size:14px;color:var(--panel-text);border-bottom:1px solid var(--panel-border)}
+.wos-gas-tbl th{padding:8px 22px;text-align:center;font-size:10px;color:var(--panel-text-dim);font-weight:700;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--panel-border)}
+.wos-gas-tbl td{padding:10px 22px;text-align:center;font-size:14px;color:var(--panel-text);border-bottom:1px solid var(--panel-border)}
 .wos-gas-tbl tr:last-child td{border-bottom:none}
 .wos-attach{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:6px;font-size:12px;font-weight:600;text-decoration:none}
 @media(max-width:768px){.wos-grid{grid-template-columns:1fr 1fr}.wos-cell{border-left:none;border-bottom:1px solid var(--panel-border)}}
