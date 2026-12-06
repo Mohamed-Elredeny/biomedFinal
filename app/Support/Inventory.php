@@ -908,6 +908,92 @@ class Inventory
         return $catalog;
     }
 
+    /**
+     * Everything the warehouse did for one order, oldest first: the hold, the
+     * stock requests raised for it, each issue / return, and what is still
+     * owed. Shown under the order's workflow timeline and in its export.
+     *
+     * @return array<int, array{event:string, detail:string, by:string, at:?\DateTimeInterface, state:string}>
+     */
+    public static function eventsFor(Workorder $wo): array
+    {
+        if (! self::ready() || ! $wo->exists || ! self::tracks($wo)) {
+            return [];
+        }
+
+        $lines = self::linesFor($wo);
+        if (! $lines && ! SupplyMovement::where('workorder_id', $wo->id)->exists()) {
+            return [];
+        }
+
+        $events = [];
+        $units = array_sum(array_column($lines, 'qty'));
+
+        // 1. the hold
+        if ($lines && ($claim = self::claimAt($wo))) {
+            $isParts = in_array($wo->type, self::PARTS_TYPES, true);
+            $events[] = [
+                'event'  => 'حجز الكمية بالمخزن / Stock reserved',
+                'detail' => count($lines) . ' صنف — ' . $units . ' وحدة',
+                'by'     => $isParts ? '-' : ($wo->approvedByManager->name ?? '-'),
+                'at'     => $claim,
+                'state'  => 'done',
+            ];
+        }
+
+        // 2. stock requests raised for this order
+        foreach (StockRequest::where('workorder_id', $wo->id)->with(['items.supply', 'requester', 'approver', 'receiver'])->orderBy('id')->get() as $request) {
+            $what = $request->items->map(fn ($i) => (($i->supply?->name_ar ?: $i->supply?->name_en) ?? '—') . ' × ' . (int) $i->qty_requested)->implode('، ');
+            $events[] = [
+                'event'  => 'طلب مخزون رقم ' . $request->id . ' (نقص) / Stock request',
+                'detail' => $what,
+                'by'     => $request->requester->name ?? 'تلقائي / auto',
+                'at'     => $request->created_at,
+                'state'  => $request->status === 'received' ? 'done' : ($request->status === 'rejected' ? 'rejected' : 'pending'),
+            ];
+            if ($request->approved_at && $request->status !== 'rejected') {
+                $events[] = ['event' => 'اعتماد طلب المخزون رقم ' . $request->id . ' / Approved', 'detail' => '-', 'by' => $request->approver->name ?? '-', 'at' => $request->approved_at, 'state' => 'done'];
+            }
+            if ($request->status === 'rejected') {
+                $events[] = ['event' => 'رفض طلب المخزون رقم ' . $request->id . ' / Rejected', 'detail' => (string) $request->note, 'by' => $request->approver->name ?? '-', 'at' => $request->approved_at, 'state' => 'rejected'];
+            }
+        }
+
+        // 3. what actually moved
+        $labels = [
+            'out'    => 'صرف من المخزن / Issued',
+            'return' => 'مرتجع للمخزن / Returned',
+            'in'     => 'استلام بالمخزن / Received',
+        ];
+        foreach (SupplyMovement::where('workorder_id', $wo->id)->with(['supply', 'user'])->orderBy('id')->get() as $move) {
+            $events[] = [
+                'event'  => ($labels[$move->type] ?? $move->type) . ($move->note && str_contains($move->note, 'جزئي') ? ' (جزئي)' : ''),
+                'detail' => (($move->supply?->name_ar ?: $move->supply?->name_en) ?? '—') . ' × ' . abs((int) $move->qty)
+                    . ' — الرصيد بعدها ' . (int) $move->balance_after,
+                'by'     => $move->user->name ?? 'تلقائي / auto',
+                'at'     => $move->created_at,
+                'state'  => 'done',
+            ];
+        }
+
+        usort($events, fn ($a, $b) => ($a['at']?->getTimestamp() ?? PHP_INT_MAX) <=> ($b['at']?->getTimestamp() ?? PHP_INT_MAX));
+
+        // 4. what is still owed
+        $owed = array_filter(self::availability($wo), fn ($row) => $row['remaining'] > 0);
+        if ($owed && ! in_array($wo->wo_status, ['Rejected'], true) && $wo->approval_status !== 'Rejected') {
+            $short = array_filter($owed, fn ($row) => $row['short']);
+            $events[] = [
+                'event'  => 'بانتظار الصرف من المخزن / Awaiting issue',
+                'detail' => implode('، ', array_map(fn ($row) => $row['name'] . ' × ' . $row['remaining'] . ' (بالمخزن ' . $row['on_hand'] . ')', $owed)),
+                'by'     => '-',
+                'at'     => null,
+                'state'  => $short ? 'short' : 'pending',
+            ];
+        }
+
+        return $events;
+    }
+
     // ─────────────────────────────────────────────────────────────
     // Movements
     // ─────────────────────────────────────────────────────────────

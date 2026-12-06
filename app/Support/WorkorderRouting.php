@@ -212,6 +212,14 @@ class WorkorderRouting
             $workorder->assigned_to_engineer_at = now();
             $workorder->assigned_to_engineer_by_id = $approver->id;
             $workorder->wo_status = 'Awaiting Confirmation';
+
+            return;
         }
+
+        // Nobody to give it to: the device has no engineer and the requester
+        // has no site an engineer covers (a request the admin raised himself,
+        // for instance). It used to sit at «تعيين المهندس» forever with no
+        // action anyone could take — hand it to the engineer manager instead.
+        static::assignToEngineerManager($workorder);
     }
 }

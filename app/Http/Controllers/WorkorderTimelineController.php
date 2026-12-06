@@ -46,6 +46,19 @@ class WorkorderTimelineController extends Controller
             ];
         }
 
+        foreach (\App\Support\Inventory::eventsFor($workorder) as $i => $event) {
+            $rows[] = [
+                'Inventory / المخزون',
+                $i + 1,
+                $event['event'],
+                ['done' => 'تم / Done', 'pending' => 'بانتظار / Pending', 'short' => 'غير متوفر / Short', 'rejected' => 'مرفوض / Rejected'][$event['state']] ?? $event['state'],
+                $event['detail'],
+                $event['by'],
+                $event['at'] ? $event['at']->format('Y-m-d H:i') : '',
+                '', '', '',
+            ];
+        }
+
         foreach ($workorder->needparts()->get() as $i => $part) {
             $rows[] = [
                 'Spare parts / قطع الغيار',

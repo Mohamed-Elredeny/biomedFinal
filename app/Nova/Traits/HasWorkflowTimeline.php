@@ -435,6 +435,9 @@ CSS;
 
         $html .= '</tbody></table>';
         
+        // What the warehouse did for this order (hold, stock requests, issues).
+        $html .= $this->inventoryLogHtml();
+
         // Add action buttons section
         $html .= $this->renderActionButtons();
         
@@ -626,6 +629,53 @@ CSS;
     {
         if (!($user->hasRole('admin') || $user->hasRole('superadmin') || $user->hasRole('engineer_manager'))) return false;
         return !in_array($wo->wo_status, ['Closed']);
+    }
+
+    /** The order's warehouse log, as an extra table under the workflow timeline. */
+    protected function inventoryLogHtml(): string
+    {
+        try {
+            $events = $this->resource ? \App\Support\Inventory::eventsFor($this->resource) : [];
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Inventory log could not be built for WO ' . ($this->resource->id ?? '?') . ': ' . $e->getMessage());
+
+            return '';
+        }
+
+        if (! $events) {
+            return '';
+        }
+
+        $badges = [
+            'done'     => ['تم', '#10b981'],
+            'pending'  => ['بانتظار', '#f59e0b'],
+            'short'    => ['غير متوفر', '#ef4444'],
+            'rejected' => ['مرفوض', '#ef4444'],
+        ];
+        $th = 'padding:10px 12px;text-align:start;font-size:12px;font-weight:600;opacity:.75;border-bottom:1px solid rgba(148,163,184,.3)';
+        $td = 'padding:10px 12px;font-size:13px;border-bottom:1px solid rgba(148,163,184,.15);vertical-align:top';
+
+        $html = '<div style="padding:14px 16px 6px;font-weight:700;font-size:14px;border-top:1px solid rgba(148,163,184,.3)">'
+            . '&#128230; سجل المخزون / Inventory log</div>'
+            . '<table style="width:100%;border-collapse:collapse"><thead><tr>'
+            . '<th style="' . $th . '">الحدث / Event</th>'
+            . '<th style="' . $th . ';text-align:center">الحالة</th>'
+            . '<th style="' . $th . '">التفاصيل / Details</th>'
+            . '<th style="' . $th . '">بواسطة</th>'
+            . '<th style="' . $th . '">التاريخ والوقت</th></tr></thead><tbody>';
+
+        foreach ($events as $event) {
+            [$label, $color] = $badges[$event['state']] ?? $badges['pending'];
+            $html .= '<tr>'
+                . '<td style="' . $td . ';font-weight:600;white-space:nowrap">' . e($event['event']) . '</td>'
+                . '<td style="' . $td . ';text-align:center"><span style="display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;background:' . $color . '">' . $label . '</span></td>'
+                . '<td style="' . $td . '">' . e($event['detail']) . '</td>'
+                . '<td style="' . $td . ';white-space:nowrap">' . e($event['by']) . '</td>'
+                . '<td style="' . $td . ';white-space:nowrap;font-family:ui-monospace,monospace">' . ($event['at'] ? e($event['at']->format('Y-m-d H:i')) : '-') . '</td>'
+                . '</tr>';
+        }
+
+        return $html . '</tbody></table>';
     }
 
     /** Needed parts against the warehouse: requested / issued / still owed / on hand. */
