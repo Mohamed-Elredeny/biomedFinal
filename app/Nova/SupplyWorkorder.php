@@ -871,16 +871,17 @@ CSS;
         $td = 'padding:8px 10px;font-size:13px;border-bottom:1px solid rgba(148,163,184,.18)';
 
         $headline = $done
-            ? 'تم صرف كل الأصناف من المخزن / Fully issued'
+            ? 'تم صرف كل الأصناف من المخزن'
             : ($partly
-                ? 'صُرف جزء من الطلب — الباقي يُصرف عند توفره أو عند الإغلاق / Partly issued'
+                ? 'صُرف جزء من الطلب — الباقي يُصرف عند توفره أو عند الإغلاق'
                 : ($reserving
-                    ? 'الكمية محجوزة لهذا الطلب — تُخصم عند الصرف أو الإغلاق / Reserved for this request'
-                    : 'لم يُعتمد بعد — لا حجز حتى اعتماد المدير / Not approved yet — nothing reserved'));
+                    ? 'الكمية محجوزة لهذا الطلب — تُخصم عند الصرف أو الإغلاق'
+                    : 'لم يُعتمد بعد — لا حجز حتى اعتماد المدير'));
 
-        $html = '<div style="margin-bottom:8px;font-size:12px;font-weight:600;color:' . ($done ? '#10b981' : '#f59e0b') . '">' . $headline
-            . (\App\Support\Inventory::enforced() ? '' : ' <span style="color:#9ca3af;font-weight:400">(إلزام المخزون غير مفعّل / enforcement off)</span>')
-            . '</div>';
+        $html = '<div style="margin-bottom:10px;font-size:13px;font-weight:600;color:' . ($done ? '#10b981' : '#f59e0b') . '">' . $headline . '</div>';
+        if (! \App\Support\Inventory::enforced()) {
+            $html .= '<div style="margin:-6px 0 10px;font-size:12px;color:#9ca3af">إلزام المخزون غير مفعّل: يمكن إغلاق الطلب حتى لو الكمية ناقصة.</div>';
+        }
         $html .= '<table style="width:100%;border-collapse:collapse"><thead><tr>'
             . '<th style="' . $th . '">الصنف / Item</th>'
             . '<th style="' . $th . '">المطلوب / Requested</th>'
@@ -891,14 +892,14 @@ CSS;
 
         foreach ($rows as $row) {
             if ($row['remaining'] === 0) {
-                [$label, $color] = ['تم الصرف / Issued', '#10b981'];
-            } elseif ($row['short']) {
-                [$label, $color] = ['غير كافٍ / Short', '#ef4444'];
-            } elseif ($row['remaining'] > $row['available']) {
-                // On the shelf, but other approved requests are holding part of it.
-                [$label, $color] = ['متوفر — محجوز جزء منه لطلبات أخرى / On hand, partly held', '#f59e0b'];
+                [$label, $color] = ['تم الصرف', '#10b981'];
+            } elseif ($row['remaining'] > $row['on_hand']) {
+                [$label, $color] = ['غير متوفر بالمخزن', '#ef4444'];
+            } elseif ($row['held_back']) {
+                // On the shelf, but an order approved earlier is holding it.
+                [$label, $color] = ['محجوز لأمر أقدم رقم ' . implode('، ', $row['held_by']), '#f59e0b'];
             } else {
-                [$label, $color] = ['متوفر / Available', '#10b981'];
+                [$label, $color] = ['متوفر', '#10b981'];
             }
 
             $html .= '<tr><td style="' . $td . '">' . e($row['name']) . '</td>'
@@ -1420,7 +1421,7 @@ CSS;
             // ══════════════════════════════════════
             // DETAIL VIEW — WAREHOUSE AVAILABILITY
             // ══════════════════════════════════════
-            new Panel(__('Inventory') . ' / المخزون', [
+            new Panel('حالة أصناف الطلب في المخزون', [
                 Text::make(' ', function () {
                     return $this->renderInventoryAvailability();
                 })->asHtml()->onlyOnDetail()

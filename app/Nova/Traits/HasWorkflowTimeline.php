@@ -720,8 +720,10 @@ CSS;
         foreach ($rows as $row) {
             if ($row['remaining'] === 0) {
                 [$label, $color] = ['تم الصرف / Issued', '#10b981'];
-            } elseif ($row['short']) {
+            } elseif ($row['remaining'] > $row['on_hand']) {
                 [$label, $color] = ['غير متوفر بالمخزن / Not in stock', '#ef4444'];
+            } elseif ($row['held_back']) {
+                [$label, $color] = ['محجوز لأمر أقدم رقم ' . implode('، ', $row['held_by']), '#f59e0b'];
             } else {
                 [$label, $color] = ['متوفر / In stock', '#10b981'];
             }

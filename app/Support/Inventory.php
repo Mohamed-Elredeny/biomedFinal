@@ -647,6 +647,7 @@ class Inventory
             ->mapWithKeys(fn ($s) => [$s->category . '|' . $s->item_key => $s->id])->all();
 
         $reserved = [];
+        $holders = [];
         foreach ($orders as $order) {
             $orderIssued = ($issued[$order->id] ?? collect())->pluck('issued', 'supply_id');
             foreach (self::linesFor($order) as $id => $line) {
@@ -657,11 +658,47 @@ class Inventory
                 $remaining = $line['qty'] - max(0, (int) ($orderIssued[$supplyId] ?? 0));
                 if ($remaining > 0) {
                     $reserved[$supplyId] = ($reserved[$supplyId] ?? 0) + $remaining;
+                    $holders[$supplyId][$order->id] = $remaining;
                 }
             }
         }
 
+        self::$holders[$cacheKey] = $holders;
+
         return $cache[$cacheKey] = $reserved;
+    }
+
+    /** The Nova page of a work order — each type lives under its own resource. */
+    public static function workorderUrl(?Workorder $wo): ?string
+    {
+        if (! $wo) {
+            return null;
+        }
+        $resource = match ($wo->type) {
+            'Supply'     => \App\Nova\SupplyWorkorder::class,
+            'Corrective' => \App\Nova\CorrectiveWorkorder::class,
+            'PPM'        => \App\Nova\PPMWorkorder::class,
+            'Services'   => \App\Nova\ServicesWorkorder::class,
+            default      => \App\Nova\Allworkorder::class,
+        };
+
+        return url(rtrim(config('nova.path'), '/') . '/resources/' . $resource::uriKey() . '/' . $wo->id);
+    }
+
+    /** @var array<string, array<int, array<int,int>>> per reserved() call: supply_id => [workorder id => qty] */
+    private static array $holders = [];
+
+    /**
+     * Which orders are holding stock ahead of this one, per item
+     * (supply_id => [workorder id => quantity]).
+     */
+    public static function heldAheadOf(Workorder $wo): array
+    {
+        $exceptId = $wo->exists ? $wo->id : null;
+        $before = self::claimAt($wo);
+        self::reserved($exceptId, $before);
+
+        return self::$holders[$exceptId . '|' . ($before ? $before->format('U.u') : '')] ?? [];
     }
 
     /**
@@ -686,6 +723,8 @@ class Inventory
             self::claimAt($wo)
         );
 
+        $holdersAhead = self::heldAheadOf($wo);
+
         $rows = [];
         foreach (self::linesFor($wo) as $line) {
             $supply = self::resolve($line, false);
@@ -693,6 +732,8 @@ class Inventory
             $done = $supply ? (int) ($issued[$supply->id] ?? 0) : 0;
             $remaining = max(0, $line['qty'] - $done);
             $available = max(0, $onHand - (int) ($supply ? ($heldByOthers[$supply->id] ?? 0) : 0));
+
+            $ahead = $supply ? ($holdersAhead[$supply->id] ?? []) : [];
 
             $rows[] = [
                 'supply_id' => $supply?->id,
@@ -702,6 +743,9 @@ class Inventory
                 'remaining' => $remaining,
                 'on_hand'   => $onHand,
                 'available' => $available,
+                // Enough on the shelf, but an order approved earlier holds it.
+                'held_back' => $remaining > $available && $remaining <= $onHand,
+                'held_by'   => array_keys($ahead),
                 // "Can the rest be handed over right now?" — against what is on
                 // the shelf less what earlier-approved orders are holding.
                 'short'     => $remaining > $available,
@@ -741,7 +785,9 @@ class Inventory
         }
 
         $parts = array_map(
-            fn ($row) => sprintf('%s (المتبقي للصرف %d — المتاح لهذا الطلب %d، بالمخزن %d)', $row['name'], $row['remaining'], $row['available'], $row['on_hand']),
+            fn ($row) => $row['held_back']
+                ? sprintf('%s (المتبقي %d — بالمخزن %d لكنه محجوز لأمر أقدم رقم %s)', $row['name'], $row['remaining'], $row['on_hand'], implode('، ', $row['held_by']))
+                : sprintf('%s (المتبقي للصرف %d — بالمخزن %d)', $row['name'], $row['remaining'], $row['on_hand']),
             $short
         );
 
@@ -970,13 +1016,30 @@ class Inventory
             'return' => 'مرتجع للمخزن / Returned',
             'in'     => 'استلام بالمخزن / Received',
         ];
+        // Movements made in one go (same kind, same person, same minute) are
+        // one row with an item per line — not a row per item.
+        $groups = [];
         foreach (SupplyMovement::where('workorder_id', $wo->id)->with(['supply', 'user'])->orderBy('id')->get() as $move) {
-            $events[] = [
-                'event'  => ($labels[$move->type] ?? $move->type) . ($move->note && str_contains($move->note, 'جزئي') ? ' (جزئي)' : ''),
-                'detail' => (($move->supply?->name_ar ?: $move->supply?->name_en) ?? '—') . ' × ' . abs((int) $move->qty)
-                    . ' — الرصيد بعدها ' . (int) $move->balance_after,
+            $partial = $move->type === 'out' && $move->note && str_contains($move->note, 'جزئي');
+            $fromRequest = $move->type === 'out' && $move->note && str_contains($move->note, 'طلب مخزون');
+            $key = $move->type . '|' . ($partial ? 'p' : ($fromRequest ? 'r' : '')) . '|' . $move->user_id . '|' . $move->created_at?->format('Y-m-d H:i');
+
+            $groups[$key] ??= [
+                'event'  => ($labels[$move->type] ?? $move->type) . ($partial ? ' (جزئي)' : ($fromRequest ? ' (من طلب المخزون)' : '')),
+                'lines'  => [],
                 'by'     => $move->user->name ?? 'تلقائي / auto',
                 'at'     => $move->created_at,
+                'state'  => 'done',
+            ];
+            $groups[$key]['lines'][] = (($move->supply?->name_ar ?: $move->supply?->name_en) ?? '—') . ' × ' . abs((int) $move->qty)
+                . ' (الرصيد بعدها ' . (int) $move->balance_after . ')';
+        }
+        foreach ($groups as $group) {
+            $events[] = [
+                'event'  => $group['event'],
+                'detail' => implode('، ', $group['lines']),
+                'by'     => $group['by'],
+                'at'     => $group['at'],
                 'state'  => 'done',
             ];
         }
@@ -986,17 +1049,18 @@ class Inventory
         // 4. what is still owed
         $owed = array_filter(self::availability($wo), fn ($row) => $row['remaining'] > 0);
         if ($owed && ! in_array($wo->wo_status, ['Rejected'], true) && $wo->approval_status !== 'Rejected') {
-            $short = array_filter($owed, fn ($row) => $row['short']);
+            // Three different situations, three different things to do.
+            $missing = array_filter($owed, fn ($row) => $row['remaining'] > $row['on_hand']);   // not on the shelf
+            $held    = array_filter($owed, fn ($row) => $row['held_back']);                      // on the shelf, held for an older order
             $event = [
                 'event'  => 'بانتظار الصرف من المخزن / Awaiting issue',
                 'detail' => implode('، ', array_map(fn ($row) => $row['name'] . ' × ' . $row['remaining'] . ' (بالمخزن ' . $row['on_hand'] . ')', $owed)),
                 'by'     => '-',
                 'at'     => null,
-                'state'  => $short ? 'short' : 'pending',
+                'state'  => $missing ? 'short' : 'pending',
             ];
 
-            // Short: say where the missing quantity gets added.
-            if ($short) {
+            if ($missing) {
                 if (! empty($openRequestId)) {
                     $event['hint'] = 'الكمية تُضاف للمخزن عند «استلام» طلب المخزون رقم ' . $openRequestId
                         . ' — من زر «استلام الكمية الناقصة للمخزن» أسفل هذه الصفحة أو من صفحة الطلب.';
@@ -1007,6 +1071,12 @@ class Inventory
                     $event['url'] = url(rtrim(config('nova.path'), '/') . '/resources/supplies');
                     $event['link'] = 'فتح المخزون / Open inventory';
                 }
+            } elseif ($held) {
+                $ids = array_values(array_unique(array_merge(...array_map(fn ($row) => $row['held_by'], array_values($held)))));
+                $event['hint'] = 'الكمية موجودة بالمخزن لكنها محجوزة لأمر عمل معتمد قبل هذا (رقم ' . implode('، ', $ids)
+                    . '). تُصرف لهذا الأمر بعد إغلاق أو رفض الأمر الأقدم، أو بإضافة كمية للمخزن.';
+            } else {
+                $event['hint'] = 'الكمية متوفرة — تُصرف عند إغلاق الطلب، أو الآن من زر «صرف المتوفر الآن».';
             }
 
             $events[] = $event;
@@ -1258,10 +1328,33 @@ class Inventory
         }
 
         DB::transaction(function () use ($request) {
+            $workorder = $request->workorder;
+            // Bought for this order: it goes to this order. Without this, an
+            // older open order's reservation could take part of the delivery
+            // and leave the order it was bought for still short.
+            $earmark = $workorder && self::tracks($workorder)
+                && $workorder->approval_status !== 'Rejected'
+                && ! in_array($workorder->wo_status, ['Closed', 'Rejected'], true);
+            $owed = [];
+            if ($earmark) {
+                $issued = self::issuedFor($workorder);
+                foreach (self::linesFor($workorder) as $line) {
+                    if ($supply = self::resolve($line, false)) {
+                        $owed[$supply->id] = max(0, $line['qty'] - (int) ($issued[$supply->id] ?? 0));
+                    }
+                }
+            }
+
             foreach ($request->items()->with('supply')->get() as $item) {
                 $qty = (int) ($item->qty_received ?? $item->qty_requested);
                 if ($item->supply && $qty > 0) {
-                    self::move($item->supply, $qty, 'in', $request->workorder, 'طلب مخزون رقم ' . $request->id . ' / stock request #' . $request->id);
+                    $note = 'طلب مخزون رقم ' . $request->id . ' / stock request #' . $request->id;
+                    self::move($item->supply, $qty, 'in', $workorder, $note);
+
+                    $give = min($qty, (int) ($owed[$item->supply_id] ?? 0));
+                    if ($give > 0) {
+                        self::move($item->supply->fresh(), -$give, 'out', $workorder, 'صرف من ' . $note);
+                    }
                 }
                 $item->update(['qty_received' => $qty]);
             }

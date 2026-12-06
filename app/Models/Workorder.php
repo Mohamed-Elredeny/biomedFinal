@@ -379,6 +379,9 @@ class Workorder extends Model
                 if ($workorder->wo_status === 'Closed') {
                     if ($workorder->approval_status !== 'Rejected') {
                         \App\Support\Inventory::dispense($workorder);
+                    } else {
+                        // Rejected after a partial issue: the stock comes back.
+                        \App\Support\Inventory::restore($workorder);
                     }
                 } elseif ($workorder->getOriginal('wo_status') === 'Closed') {
                     \App\Support\Inventory::restore($workorder);

@@ -114,7 +114,7 @@ class SupplyMovement extends Resource
                     return '—';
                 }
 
-                return '<a class="link-default" href="' . e(url(config('nova.path') . '/resources/supply-workorders/' . $this->resource->workorder_id)) . '">#'
+                return '<a class="link-default" href="' . e(\App\Support\Inventory::workorderUrl($this->resource->workorder) ?? '#') . '">#'
                     . (int) $this->resource->workorder_id . '</a>';
             })->asHtml(),
 

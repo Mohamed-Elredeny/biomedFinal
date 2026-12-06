@@ -37,7 +37,7 @@ class ReceiveStockForWorkorder extends Action
             return Action::danger('لا يوجد طلب مخزون مفتوح لهذا الأمر / No open stock request for this order.');
         }
 
-        return Action::message('تم استلام الكمية وإضافتها للمخزن — يمكن الآن صرفها لهذا الأمر. / Received into stock.');
+        return Action::message('تم استلام الكمية وصُرفت لهذا الأمر مباشرة.');
     }
 
     private static function openRequests(int $workorderId)

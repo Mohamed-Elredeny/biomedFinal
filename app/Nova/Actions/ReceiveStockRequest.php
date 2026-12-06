@@ -15,10 +15,11 @@ class ReceiveStockRequest extends Action
         return 'استلام وإضافة للمخزن / Receive into stock';
     }
 
-    public $confirmText = 'سيتم إضافة كميات بنود الطلب إلى المخزن. / The request lines will be added to stock.';
+    public $confirmText = 'سيتم إضافة كميات بنود الطلب إلى المخزن. لو الطلب خاص بأمر عمل تُصرف الكمية لهذا الأمر مباشرة.';
 
     public function handle(ActionFields $fields, Collection $models)
     {
+        $forOrder = null;
         foreach ($models as $request) {
             if (! $request->isOpen()) {
                 continue;
@@ -28,8 +29,11 @@ class ReceiveStockRequest extends Action
             }
 
             Inventory::receiveRequest($request);
+            $forOrder = $forOrder ?: $request->workorder_id;
         }
 
-        return Action::message('تم الاستلام وإضافة الكميات للمخزن / Received into stock.');
+        return Action::message($forOrder
+            ? 'تم الاستلام وصُرفت الكمية لأمر العمل رقم ' . $forOrder . ' مباشرة.'
+            : 'تم الاستلام وإضافة الكميات للمخزن / Received into stock.');
     }
 }

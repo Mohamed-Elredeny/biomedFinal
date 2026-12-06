@@ -30,7 +30,7 @@ class StockRequest extends Resource
 
     public static $search = ['id', 'note'];
 
-    public static $with = ['items.supply'];
+    public static $with = ['items.supply', 'workorder'];
 
     public static $tableStyle = 'tight';
     public static $showColumnBorders = true;
@@ -109,7 +109,12 @@ class StockRequest extends Resource
 
             Text::make('البنود / Items', function () {
                 return $this->resource->items->map(function ($item) {
-                    return e(($item->supply?->name_ar ?: $item->supply?->name_en) ?? '—') . ' × ' . (int) $item->qty_requested;
+                    $line = e(($item->supply?->name_ar ?: $item->supply?->name_en) ?? '—') . ' × ' . (int) $item->qty_requested;
+                    if ($this->resource->status === 'received' && (int) $item->qty_received !== (int) $item->qty_requested) {
+                        $line .= ' <span style="color:#f59e0b">(استُلم ' . (int) $item->qty_received . ')</span>';
+                    }
+
+                    return $line;
                 })->implode('<br>');
             })->asHtml()->onlyOnIndex(),
 
@@ -118,7 +123,7 @@ class StockRequest extends Resource
                     return 'يدوي / Manual';
                 }
 
-                return '<a class="link-default" href="' . e(url(config('nova.path') . '/resources/supply-workorders/' . $this->resource->workorder_id)) . '">#'
+                return '<a class="link-default" href="' . e(\App\Support\Inventory::workorderUrl($this->resource->workorder) ?? '#') . '">#'
                     . (int) $this->resource->workorder_id . '</a>';
             })->asHtml(),
 
