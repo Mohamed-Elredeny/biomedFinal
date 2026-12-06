@@ -12,7 +12,7 @@ use Laravel\Nova\Http\Requests\NovaRequest;
 use Laravel\Nova\Notifications\NovaNotification;
 
 /**
- * The admin hands a work order to an engineer of his choosing — the first
+ * The admin (or the engineer manager, on the orders he can see) hands a work order to an engineer of his choosing — the first
  * assignment (when routing found nobody, or sent it to the engineer manager)
  * or a change of the engineer already on it.
  */
@@ -92,13 +92,23 @@ class ChangeWorkorderEngineer extends Action
     {
         $user = $request->user();
 
-        return (bool) ($user && ($user->hasRole('admin') || $user->hasRole('superadmin')));
+        return (bool) ($user && ($user->hasRole('admin') || $user->hasRole('superadmin') || $user->hasRole('engineer_manager')));
     }
 
     public function authorizedToRun(\Illuminate\Http\Request $request, $model)
     {
-        return $this->authorizedToSee($request)
-            && ! in_array($model->wo_status, ['Closed', 'Rejected'], true)
-            && $model->approval_status !== 'Rejected';
+        if (! $this->authorizedToSee($request)
+            || in_array($model->wo_status, ['Closed', 'Rejected'], true)
+            || $model->approval_status === 'Rejected') {
+            return false;
+        }
+
+        $user = $request->user();
+        if ($user->hasRole('admin') || $user->hasRole('superadmin')) {
+            return true;
+        }
+
+        // The engineer manager: only on orders inside his own access.
+        return \App\Models\Workorder::query()->withinAccessOf($user)->whereKey($model->getKey())->exists();
     }
 }

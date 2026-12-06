@@ -14,6 +14,18 @@ class SparepartTakepart extends Pivot
         parent::boot();
 
         static::creating(function ($sparepart_takepart) {
+            // A part listed in the order's needed parts is issued by the
+            // inventory module (on «Parts Installed» or "issue now"). Taking it
+            // here as well would deduct it twice.
+            if ($sparepart_takepart->workorder_id
+                && \App\Support\Inventory::ready()
+                && Needpart::where('workorder_id', $sparepart_takepart->workorder_id)
+                    ->where('sparepart_id', $sparepart_takepart->sparepart_id)->exists()) {
+                throw ValidationException::withMessages([
+                    'taken_qty' => 'هذه القطعة ضمن القطع المطلوبة لأمر العمل وتُصرف من المخزون تلقائياً — لا تُصرف من هنا مرة ثانية.',
+                ]);
+            }
+
             $sparepart = Sparepart::find($sparepart_takepart->sparepart_id);
             $sp_qty    = $sparepart->qty;
             if ($sparepart_takepart->taken_qty > $sp_qty) {

@@ -31,6 +31,11 @@ class StockRequest extends Model
         'rejected' => 'مرفوض / Rejected',
     ];
 
+    protected static function booted(): void
+    {
+        static::created(fn (StockRequest $request) => \App\Support\Inventory::notifyStockRequest($request));
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(StockRequestItem::class);

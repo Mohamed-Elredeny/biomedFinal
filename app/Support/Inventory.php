@@ -1203,7 +1203,7 @@ class Inventory
             return 0;
         }
 
-        return DB::transaction(function () use ($wo, $partial, $override) {
+        $units = DB::transaction(function () use ($wo, $partial, $override) {
             $issued = self::issuedFor($wo);
             $total = 0;
 
@@ -1225,6 +1225,62 @@ class Inventory
 
             return $total;
         });
+
+        self::notifyIssued($wo, $units);
+
+        return $units;
+    }
+
+    /** Tell the requester their order was handed stock. */
+    private static function notifyIssued(Workorder $wo, int $units): void
+    {
+        if ($units <= 0 || self::$muted || ! $wo->user_id || (int) $wo->user_id === (int) auth()->id()) {
+            return;
+        }
+
+        try {
+            $done = self::isDispensed($wo->fresh() ?? $wo);
+            $wo->user?->notify(
+                \Laravel\Nova\Notifications\NovaNotification::make()
+                    ->message($done
+                        ? "تم صرف كامل أصناف أمر العمل رقم {$wo->id} من المخزن"
+                        : "تم صرف {$units} وحدة لأمر العمل رقم {$wo->id} — الباقي عند توفره")
+                    ->action('فتح أمر العمل', \Laravel\Nova\URL::remote(self::workorderUrl($wo)))
+                    ->icon('check-circle')
+                    ->type('success')
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Inventory issue notification failed for WO ' . $wo->id . ': ' . $e->getMessage());
+        }
+    }
+
+    /** Tell the admins a stock request was opened (not the person who opened it). */
+    public static function notifyStockRequest(StockRequest $request): void
+    {
+        if (self::$muted || $request->status !== 'pending') {
+            return;
+        }
+
+        try {
+            $message = $request->workorder_id
+                ? "طلب مخزون جديد رقم {$request->id} — نقص لأمر العمل رقم {$request->workorder_id}"
+                : "طلب مخزون جديد رقم {$request->id}";
+
+            $admins = User::whereHas('roles', fn ($q) => $q->whereIn('name', ['admin', 'superadmin']))
+                ->where('id', '!=', (int) auth()->id())->get();
+
+            foreach ($admins as $admin) {
+                $admin->notify(
+                    \Laravel\Nova\Notifications\NovaNotification::make()
+                        ->message($message)
+                        ->action('فتح الطلب', \Laravel\Nova\URL::remote(url(rtrim(config('nova.path'), '/') . '/resources/stock-requests/' . $request->id)))
+                        ->icon('shopping-cart')
+                        ->type('warning')
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Stock request notification failed: ' . $e->getMessage());
+        }
     }
 
     /** Puts back whatever a reopened order had taken. */
@@ -1333,7 +1389,9 @@ class Inventory
             return;
         }
 
-        DB::transaction(function () use ($request) {
+        $given = 0;
+
+        DB::transaction(function () use ($request, &$given) {
             $workorder = $request->workorder;
             // Bought for this order: it goes to this order. Without this, an
             // older open order's reservation could take part of the delivery
@@ -1360,6 +1418,7 @@ class Inventory
                     $give = min($qty, (int) ($owed[$item->supply_id] ?? 0));
                     if ($give > 0) {
                         self::move($item->supply->fresh(), -$give, 'out', $workorder, 'صرف من ' . $note);
+                        $given += $give;
                     }
                 }
                 $item->update(['qty_received' => $qty]);
@@ -1373,6 +1432,10 @@ class Inventory
                 'approved_at' => $request->approved_at ?: now(),
             ]);
         });
+
+        if ($given > 0 && $request->workorder) {
+            self::notifyIssued($request->workorder, $given);
+        }
     }
 
     /**

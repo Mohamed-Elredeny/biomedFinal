@@ -536,6 +536,8 @@ class PPMWorkorder extends Resource
             (new SubmitPartsQuotation),
             (new ApprovePartsQuotation),
             (new \App\Nova\Actions\ConfirmPartsInstalled),
+            (new \App\Nova\Actions\ReceiveStockForWorkorder),
+            (new \App\Nova\Actions\PartialIssueSupply),
             (new \App\Nova\Actions\CloseWorkorderRequest),
             (new \App\Nova\Actions\AddWorkorderDocument),
             (new ApproveExternalParts),

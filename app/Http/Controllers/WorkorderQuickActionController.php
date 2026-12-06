@@ -55,7 +55,11 @@ class WorkorderQuickActionController extends Controller
                         'workorder_id' => $workorder->id,
                         'equipment_id' => $workorder->equipment_id,
                     ]);
-                    $supply->decrement('qty', $workorder->supply_qty);
+                    // The inventory module issues stock itself (reserved on approval,
+                    // deducted on issue / close) — deducting here as well took it twice.
+                    if (! \App\Support\Inventory::ready()) {
+                        $supply->decrement('qty', $workorder->supply_qty);
+                    }
                 }
             }
         } else {

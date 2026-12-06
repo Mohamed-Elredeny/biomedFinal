@@ -229,7 +229,7 @@ sels.forEach(function(s){
 .wo-summary-header .wo-num{font-size:20px;font-weight:700;color:#e4e4e7;letter-spacing:.5px}
 .wo-summary-badge{display:inline-block;padding:4px 14px;border-radius:20px;font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
 .wo-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0;border-bottom:1px solid #27272a}
-.wo-summary-cell{padding:14px 20px;border-left:1px solid #27272a}
+.wo-summary-cell{padding:14px 20px;text-align:center;border-left:1px solid #27272a}
 .wo-summary-cell:first-child{border-left:none}
 .wo-summary-label{font-size:11px;color:#71717a;text-transform:uppercase;letter-spacing:.8px;margin-bottom:4px;font-weight:600}
 .wo-summary-value{font-size:14px;color:#e4e4e7;font-weight:500}

@@ -44,12 +44,14 @@ class PartialIssueSupply extends Action
 
     public function authorizedToRun(\Illuminate\Http\Request $request, $model)
     {
-        if (! $this->authorizedToSee($request) || $model->type !== 'Supply' || ! Inventory::ready()) {
+        if (! $this->authorizedToSee($request) || ! Inventory::ready() || ! Inventory::tracks($model)) {
             return false;
         }
 
-        // Only an approved, still-open request that is owed something.
-        return $model->approved_at_manager !== null
+        // Only an approved, still-open order that is owed something: a supply
+        // request after the manager's approval, a repair / PPM order once its
+        // parts are approved.
+        return Inventory::claimAt($model) !== null
             && $model->approval_status !== 'Rejected'
             && ! in_array($model->wo_status, ['Closed', 'Rejected'], true)
             && ! Inventory::isDispensed($model);
