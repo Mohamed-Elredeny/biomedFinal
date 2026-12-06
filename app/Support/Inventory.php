@@ -950,7 +950,12 @@ class Inventory
                 'by'     => $request->requester->name ?? 'تلقائي / auto',
                 'at'     => $request->created_at,
                 'state'  => $request->status === 'received' ? 'done' : ($request->status === 'rejected' ? 'rejected' : 'pending'),
+                'url'    => url(rtrim(config('nova.path'), '/') . '/resources/stock-requests/' . $request->id),
+                'link'   => 'فتح الطلب / Open',
             ];
+            if ($request->isOpen()) {
+                $openRequestId = $request->id;
+            }
             if ($request->approved_at && $request->status !== 'rejected') {
                 $events[] = ['event' => 'اعتماد طلب المخزون رقم ' . $request->id . ' / Approved', 'detail' => '-', 'by' => $request->approver->name ?? '-', 'at' => $request->approved_at, 'state' => 'done'];
             }
@@ -982,13 +987,29 @@ class Inventory
         $owed = array_filter(self::availability($wo), fn ($row) => $row['remaining'] > 0);
         if ($owed && ! in_array($wo->wo_status, ['Rejected'], true) && $wo->approval_status !== 'Rejected') {
             $short = array_filter($owed, fn ($row) => $row['short']);
-            $events[] = [
+            $event = [
                 'event'  => 'بانتظار الصرف من المخزن / Awaiting issue',
                 'detail' => implode('، ', array_map(fn ($row) => $row['name'] . ' × ' . $row['remaining'] . ' (بالمخزن ' . $row['on_hand'] . ')', $owed)),
                 'by'     => '-',
                 'at'     => null,
                 'state'  => $short ? 'short' : 'pending',
             ];
+
+            // Short: say where the missing quantity gets added.
+            if ($short) {
+                if (! empty($openRequestId)) {
+                    $event['hint'] = 'الكمية تُضاف للمخزن عند «استلام» طلب المخزون رقم ' . $openRequestId
+                        . ' — من زر «استلام الكمية الناقصة للمخزن» أسفل هذه الصفحة أو من صفحة الطلب.';
+                    $event['url'] = url(rtrim(config('nova.path'), '/') . '/resources/stock-requests/' . $openRequestId);
+                    $event['link'] = 'فتح طلب المخزون رقم ' . $openRequestId;
+                } else {
+                    $event['hint'] = 'أضف الكمية من شاشة «المخزون»: حدّد الصنف ثم «إضافة كمية واردة للمخزن»، أو استورد الجرد.';
+                    $event['url'] = url(rtrim(config('nova.path'), '/') . '/resources/supplies');
+                    $event['link'] = 'فتح المخزون / Open inventory';
+                }
+            }
+
+            $events[] = $event;
         }
 
         return $events;

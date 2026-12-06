@@ -631,7 +631,11 @@ CSS;
         return !in_array($wo->wo_status, ['Closed']);
     }
 
-    /** The order's warehouse log, as an extra table under the workflow timeline. */
+    /**
+     * The order's warehouse log, under the workflow timeline. Rendered inside
+     * the same `.wo-timeline` block, so it uses that table's own cells, badges
+     * and fonts instead of bringing a look of its own.
+     */
     protected function inventoryLogHtml(): string
     {
         try {
@@ -646,32 +650,48 @@ CSS;
             return '';
         }
 
+        // Same badge classes as the timeline rows above.
         $badges = [
-            'done'     => ['تم', '#10b981'],
-            'pending'  => ['بانتظار', '#f59e0b'],
-            'short'    => ['غير متوفر', '#ef4444'],
-            'rejected' => ['مرفوض', '#ef4444'],
+            'done'     => ['badge-done', 'مكتمل', '<span style="color:#10b981">&#10003;</span>'],
+            'pending'  => ['badge-current', 'بانتظار', '<span style="color:#f59e0b">&#9679;</span>'],
+            'short'    => ['badge-rejected', 'غير متوفر', '<span style="color:#ef4444">&#9679;</span>'],
+            'rejected' => ['badge-rejected', 'مرفوض', '<span style="color:#ef4444">&#10005;</span>'],
         ];
-        $th = 'padding:10px 12px;text-align:start;font-size:12px;font-weight:600;opacity:.75;border-bottom:1px solid rgba(148,163,184,.3)';
-        $td = 'padding:10px 12px;font-size:13px;border-bottom:1px solid rgba(148,163,184,.15);vertical-align:top';
 
-        $html = '<div style="padding:14px 16px 6px;font-weight:700;font-size:14px;border-top:1px solid rgba(148,163,184,.3)">'
-            . '&#128230; سجل المخزون / Inventory log</div>'
-            . '<table style="width:100%;border-collapse:collapse"><thead><tr>'
-            . '<th style="' . $th . '">الحدث / Event</th>'
-            . '<th style="' . $th . ';text-align:center">الحالة</th>'
-            . '<th style="' . $th . '">التفاصيل / Details</th>'
-            . '<th style="' . $th . '">بواسطة</th>'
-            . '<th style="' . $th . '">التاريخ والوقت</th></tr></thead><tbody>';
+        $html = '<table style="margin-top:0">'
+            . '<thead><tr>'
+            . '<th style="width:30px;text-align:center">&#128230;</th>'
+            . '<th>سجل المخزون / Inventory log</th>'
+            . '<th style="text-align:center">' . __('Status') . '</th>'
+            . '<th>التفاصيل / Details</th>'
+            . '<th>' . __('By') . '</th>'
+            . '<th>' . __('Date & Time') . '</th>'
+            . '</tr></thead><tbody>';
 
         foreach ($events as $event) {
-            [$label, $color] = $badges[$event['state']] ?? $badges['pending'];
-            $html .= '<tr>'
-                . '<td style="' . $td . ';font-weight:600;white-space:nowrap">' . e($event['event']) . '</td>'
-                . '<td style="' . $td . ';text-align:center"><span style="display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;background:' . $color . '">' . $label . '</span></td>'
-                . '<td style="' . $td . '">' . e($event['detail']) . '</td>'
-                . '<td style="' . $td . ';white-space:nowrap">' . e($event['by']) . '</td>'
-                . '<td style="' . $td . ';white-space:nowrap;font-family:ui-monospace,monospace">' . ($event['at'] ? e($event['at']->format('Y-m-d H:i')) : '-') . '</td>'
+            [$class, $label, $icon] = $badges[$event['state']] ?? $badges['pending'];
+
+            // One item per line reads better than a long comma-separated run.
+            $detail = $event['detail'] === '-' || $event['detail'] === ''
+                ? '-'
+                : implode('', array_map(fn ($line) => '<div>' . e(trim($line)) . '</div>', explode('،', $event['detail'])));
+
+            if (! empty($event['hint'])) {
+                $detail .= '<div style="margin-top:6px;opacity:.8;font-size:12px">' . e($event['hint']) . '</div>';
+            }
+            if (! empty($event['url'])) {
+                $detail .= '<div style="margin-top:4px"><a class="link-default" style="font-weight:600" href="' . e($event['url']) . '">'
+                    . e($event['link'] ?? 'فتح / Open') . ' &larr;</a></div>';
+            }
+
+            // row-done = the timeline's neutral row (and its light-theme override).
+            $html .= '<tr class="row-done">'
+                . '<td class="icon">' . $icon . '</td>'
+                . '<td style="font-weight:600;white-space:nowrap">' . e($event['event']) . '</td>'
+                . '<td style="text-align:center"><span class="badge ' . $class . '" style="animation:none">' . $label . '</span></td>'
+                . '<td>' . $detail . '</td>'
+                . '<td style="white-space:nowrap">' . e($event['by']) . '</td>'
+                . '<td class="mono" style="white-space:nowrap">' . ($event['at'] ? e($event['at']->format('Y-m-d H:i')) : '-') . '</td>'
                 . '</tr>';
         }
 

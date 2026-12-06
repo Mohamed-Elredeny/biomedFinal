@@ -622,6 +622,7 @@ class CorrectiveWorkorder extends Resource
             (new \App\Nova\Actions\ConfirmPartsInstalled),
             (new \App\Nova\Actions\CloseWorkorderRequest),
             (new \App\Nova\Actions\CloseByRequester),
+            (new \App\Nova\Actions\ReceiveStockForWorkorder),
             (new \App\Nova\Actions\AddWorkorderDocument),
             (new \App\Nova\Actions\SetWorkorderDeduction),
             (new ApproveExternalParts),

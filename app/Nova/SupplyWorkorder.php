@@ -1471,6 +1471,7 @@ CSS;
             (new RejectByEngineerManager),
             (new EngineerManagerResolve),
             (new ResumeFromHold),
+            (new \App\Nova\Actions\ReceiveStockForWorkorder),
             (new \App\Nova\Actions\PartialIssueSupply),
             (new CloseWorkorderRequest),
             (new \App\Nova\Actions\AddWorkorderDocument),
