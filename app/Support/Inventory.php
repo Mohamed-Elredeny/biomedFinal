@@ -161,10 +161,22 @@ class Inventory
     }
 
     /** MUST stay in step with stockKey() in public/js/gas-items.js. */
+    /**
+     * A cartridge code, however the printer list wrote it: "(05A)" and "05A"
+     * are one cartridge. Multi-word names such as "(125A Set)" are left alone.
+     * MUST stay in step with stockKey() in public/js/gas-items.js.
+     */
+    public static function inkCode(?string $code): string
+    {
+        $code = self::norm($code);
+
+        return preg_match('/^[(]([^ ()|]+)[)]$/u', $code, $m) ? $m[1] : $code;
+    }
+
     public static function keyFor(?string $category, ?string $group, ?string $variant, ?string $nameEn, ?string $nameAr = null): string
     {
         $key = match ($category) {
-            'ink'        => self::norm($group) . '|' . self::norm($variant),
+            'ink'        => self::inkCode($group) . '|' . self::norm($variant),
             'consumable' => self::norm($group) . '|' . self::norm($nameEn),
             'other'      => self::norm($nameAr ?: $nameEn),
             default      => self::norm($nameEn ?: $nameAr),

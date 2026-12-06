@@ -391,7 +391,7 @@
 
     // MUST stay in step with App\Support\Inventory::keyFor().
     function stockKey(category, group, variant, name) {
-        if (category === 'ink') return 'ink|' + stockNorm(group) + '|' + stockNorm(variant);
+        if (category === 'ink') return 'ink|' + stockNorm(group).replace(/^[(]([^ ()|]+)[)]$/, '$1') + '|' + stockNorm(variant);
         if (category === 'consumable') return 'consumable|' + stockNorm(group) + '|' + stockNorm(name);
         return category + '|' + stockNorm(name);
     }

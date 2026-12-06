@@ -31,6 +31,7 @@ class EnsureSchemaUpToDate
         'database/migrations/2026_12_06_000000_create_printer_models_table.php',
         'database/migrations/2026_12_06_000100_corrective_requester_closure.php',
         'database/migrations/2026_12_06_000200_spare_parts_into_inventory.php',
+        'database/migrations/2026_12_06_000300_merge_duplicate_ink_items.php',
     ];
 
     public function handle(Request $request, Closure $next)
