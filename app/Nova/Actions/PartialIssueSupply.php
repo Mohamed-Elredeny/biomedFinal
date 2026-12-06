@@ -16,16 +16,16 @@ class PartialIssueSupply extends Action
 {
     public function name()
     {
-        return 'صرف المتوفر الآن (جزئي) / Issue what is in stock';
+        return 'صرف من المخزن الآن / Issue from stock now';
     }
 
-    public $confirmText = 'سيُصرف المتوفر حالياً من المخزن لهذا الطلب، ويبقى الباقي معلّقاً حتى يتوفر. / Issue what is on hand now; the rest stays pending.';
+    public $confirmText = 'سيُصرف الموجود بالمخزن لهذا الطلب الآن — حتى لو محجوز لأمر أقدم — ويبقى الباقي معلّقاً حتى يتوفر.';
 
     public function handle(ActionFields $fields, Collection $models)
     {
         $issued = 0;
         foreach ($models as $workorder) {
-            $issued += Inventory::dispense($workorder, true);
+            $issued += Inventory::dispense($workorder, true, true);
         }
 
         if ($issued === 0) {

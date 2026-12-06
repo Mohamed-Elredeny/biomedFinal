@@ -738,6 +738,7 @@ class Inventory
             $rows[] = [
                 'supply_id' => $supply?->id,
                 'name'      => $line['name_ar'] !== $line['name_en'] ? $line['name_ar'] . ' / ' . $line['name_en'] : $line['name_en'],
+                'label'     => $line['name_ar'] ?: $line['name_en'],
                 'requested' => $line['qty'],
                 'issued'    => $done,
                 'remaining' => $remaining,
@@ -1020,7 +1021,7 @@ class Inventory
         // one row with an item per line — not a row per item.
         $groups = [];
         foreach (SupplyMovement::where('workorder_id', $wo->id)->with(['supply', 'user'])->orderBy('id')->get() as $move) {
-            $partial = $move->type === 'out' && $move->note && str_contains($move->note, 'جزئي');
+            $partial = $move->type === 'out' && $move->note && (str_contains($move->note, 'جزئي') || str_contains($move->note, 'صرف مباشر'));
             $fromRequest = $move->type === 'out' && $move->note && str_contains($move->note, 'طلب مخزون');
             $key = $move->type . '|' . ($partial ? 'p' : ($fromRequest ? 'r' : '')) . '|' . $move->user_id . '|' . $move->created_at?->format('Y-m-d H:i');
 
@@ -1054,7 +1055,7 @@ class Inventory
             $held    = array_filter($owed, fn ($row) => $row['held_back']);                      // on the shelf, held for an older order
             $event = [
                 'event'  => 'بانتظار الصرف من المخزن / Awaiting issue',
-                'detail' => implode('، ', array_map(fn ($row) => $row['name'] . ' × ' . $row['remaining'] . ' (بالمخزن ' . $row['on_hand'] . ')', $owed)),
+                'detail' => implode('، ', array_map(fn ($row) => $row['label'] . ' × ' . $row['remaining'] . ' (بالمخزن ' . $row['on_hand'] . ')', $owed)),
                 'by'     => '-',
                 'at'     => null,
                 'state'  => $missing ? 'short' : 'pending',
@@ -1073,10 +1074,10 @@ class Inventory
                 }
             } elseif ($held) {
                 $ids = array_values(array_unique(array_merge(...array_map(fn ($row) => $row['held_by'], array_values($held)))));
-                $event['hint'] = 'الكمية موجودة بالمخزن لكنها محجوزة لأمر عمل معتمد قبل هذا (رقم ' . implode('، ', $ids)
-                    . '). تُصرف لهذا الأمر بعد إغلاق أو رفض الأمر الأقدم، أو بإضافة كمية للمخزن.';
+                $event['hint'] = 'الكمية موجودة بالمخزن ومحجوزة لأمر أقدم (رقم ' . implode(' و', $ids)
+                    . '). الأدمن أو مدير المهندسين يقدر يصرفها لهذا الأمر الآن من زر «صرف من المخزن الآن» أو من شاشة «طلبات المخزون».';
             } else {
-                $event['hint'] = 'الكمية متوفرة — تُصرف عند إغلاق الطلب، أو الآن من زر «صرف المتوفر الآن».';
+                $event['hint'] = 'الكمية متوفرة — تُصرف عند إغلاق الطلب، أو الآن من زر «صرف من المخزن الآن».';
             }
 
             $events[] = $event;
@@ -1191,13 +1192,18 @@ class Inventory
      *
      * @return int total quantity issued by this call
      */
-    public static function dispense(Workorder $wo, bool $partial = false): int
+    /**
+     * @param bool $partial  hand over only what the shelf holds, leave the rest owed
+     * @param bool $override with $partial: take it even when an older order holds it
+     *                       (the admin / engineer manager deciding who gets it first)
+     */
+    public static function dispense(Workorder $wo, bool $partial = false, bool $override = false): int
     {
         if (! self::ready() || ! self::tracks($wo)) {
             return 0;
         }
 
-        return DB::transaction(function () use ($wo, $partial) {
+        return DB::transaction(function () use ($wo, $partial, $override) {
             $issued = self::issuedFor($wo);
             $total = 0;
 
@@ -1207,12 +1213,12 @@ class Inventory
 
                 if ($partial) {
                     // What is on the shelf, less what earlier-approved orders hold.
-                    $older = self::reserved($wo->id, self::claimAt($wo));
+                    $older = $override ? [] : self::reserved($wo->id, self::claimAt($wo));
                     $remaining = min($remaining, max(0, (int) $supply->fresh()->qty - (int) ($older[$supply->id] ?? 0)));
                 }
 
                 if ($remaining > 0) {
-                    self::move($supply, -$remaining, 'out', $wo, $partial ? 'صرف جزئي / partial issue' : null);
+                    self::move($supply, -$remaining, 'out', $wo, $partial ? ($override ? 'صرف مباشر / issued now' : 'صرف جزئي / partial issue') : null);
                     $total += $remaining;
                 }
             }

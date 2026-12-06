@@ -127,6 +127,22 @@ class StockRequest extends Resource
                     . (int) $this->resource->workorder_id . '</a>';
             })->asHtml(),
 
+            Text::make('الصرف لأمر العمل / Issued to order', function () {
+                $wo = $this->resource->workorder;
+                if (! $wo || ! \App\Support\Inventory::tracks($wo)) {
+                    return '—';
+                }
+                try {
+                    $owed = array_sum(array_column(\App\Support\Inventory::availability($wo), 'remaining'));
+                } catch (\Throwable $e) {
+                    return '—';
+                }
+
+                return $owed === 0
+                    ? '<span style="color:#10b981;font-weight:600">تم الصرف</span>'
+                    : '<span style="color:#f59e0b;font-weight:600">باقي ' . $owed . ' وحدة</span>';
+            })->asHtml(),
+
             Textarea::make('ملاحظة / Note', 'note')->alwaysShow()->rules('nullable', 'max:1000'),
 
             DateTime::make('تاريخ الطلب / Requested at', 'created_at')->sortable()->exceptOnForms()->filterable(),
@@ -153,6 +169,7 @@ class StockRequest extends Resource
                 ->canRun(fn ($r, $model) => static::isAdmin($r) && $model->status === 'pending'),
             (new ReceiveStockRequest)->showInline()->canSee($isAdmin)
                 ->canRun(fn ($r, $model) => static::isAdmin($r) && $model->isOpen()),
+            (new \App\Nova\Actions\IssueStockRequestToWorkorder)->showInline(),
             (new RejectStockRequest)->canSee($isAdmin)
                 ->canRun(fn ($r, $model) => static::isAdmin($r) && $model->isOpen()),
         ];

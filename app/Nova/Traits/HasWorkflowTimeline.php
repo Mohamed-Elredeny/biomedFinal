@@ -332,7 +332,8 @@ CSS;
 .wo-timeline{overflow-x:auto;margin:0;border-radius:10px;border:1px solid #27272a;width:100%}
 .wo-timeline table{width:100%;border-collapse:collapse;font-size:13px}
 .wo-timeline th{padding:12px 14px;font-weight:600;background:#111113;color:#a1a1aa;border-bottom:2px solid #27272a;white-space:nowrap}
-.wo-timeline td{padding:10px 14px;border-bottom:1px solid #27272a}
+.wo-timeline td{padding:10px 14px;border-bottom:1px solid #27272a;word-break:normal;overflow-wrap:break-word;vertical-align:top}
+.wo-timeline .inv-hint{margin-top:8px;padding:8px 10px;border-radius:8px;border-inline-start:3px solid #f59e0b;background:rgba(245,158,11,.10);font-size:12px;line-height:1.8}
 .wo-timeline .badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:600;white-space:nowrap}
 .wo-timeline .badge-done{background:#059669;color:#fff}
 .wo-timeline .badge-current{background:#d97706;color:#fff;animation:wo-pulse 2s infinite}
@@ -662,8 +663,8 @@ CSS;
             . '<thead><tr>'
             . '<th style="width:30px;text-align:center">&#128230;</th>'
             . '<th>سجل المخزون / Inventory log</th>'
-            . '<th style="text-align:center">' . __('Status') . '</th>'
-            . '<th>التفاصيل / Details</th>'
+            . '<th style="text-align:center;width:110px">' . __('Status') . '</th>'
+            . '<th style="width:50%">التفاصيل / Details</th>'
             . '<th>' . __('By') . '</th>'
             . '<th>' . __('Date & Time') . '</th>'
             . '</tr></thead><tbody>';
@@ -674,10 +675,10 @@ CSS;
             // One item per line reads better than a long comma-separated run.
             $detail = $event['detail'] === '-' || $event['detail'] === ''
                 ? '-'
-                : implode('', array_map(fn ($line) => '<div>' . e(trim($line)) . '</div>', explode('،', $event['detail'])));
+                : implode('', array_map(fn ($line) => '<div dir="auto">' . e(trim($line)) . '</div>', explode('،', $event['detail'])));
 
             if (! empty($event['hint'])) {
-                $detail .= '<div style="margin-top:6px;opacity:.8;font-size:12px">' . e($event['hint']) . '</div>';
+                $detail .= '<div class="inv-hint" dir="auto">' . e($event['hint']) . '</div>';
             }
             if (! empty($event['url'])) {
                 $detail .= '<div style="margin-top:4px"><a class="link-default" style="font-weight:600" href="' . e($event['url']) . '">'
@@ -687,9 +688,9 @@ CSS;
             // row-done = the timeline's neutral row (and its light-theme override).
             $html .= '<tr class="row-done">'
                 . '<td class="icon">' . $icon . '</td>'
-                . '<td style="font-weight:600;white-space:nowrap">' . e($event['event']) . '</td>'
+                . '<td dir="auto" style="font-weight:600;white-space:nowrap">' . e($event['event']) . '</td>'
                 . '<td style="text-align:center"><span class="badge ' . $class . '" style="animation:none">' . $label . '</span></td>'
-                . '<td>' . $detail . '</td>'
+                . '<td style="min-width:320px;line-height:1.7">' . $detail . '</td>'
                 . '<td style="white-space:nowrap">' . e($event['by']) . '</td>'
                 . '<td class="mono" style="white-space:nowrap">' . ($event['at'] ? e($event['at']->format('Y-m-d H:i')) : '-') . '</td>'
                 . '</tr>';
