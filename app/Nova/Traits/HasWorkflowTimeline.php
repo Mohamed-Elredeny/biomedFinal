@@ -470,32 +470,90 @@ CSS;
 
         $resourceUri = $this->getResourceUri();
 
+        // Colour says what a button does: green moves the order forward, red
+        // rejects, amber manages it, grey only prints / exports.
         $html = '<style>'
-            . '.wo-ab{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:8px;border:1px solid #27272a;font-size:13px;font-weight:600;background:#18181b;color:#e4e4e7;cursor:pointer;transition:all .15s;text-decoration:none;white-space:nowrap;font-family:inherit}'
-            . '.wo-ab:hover{background:#27272a;border-color:rgba(245,158,11,.25);color:#f59e0b}'
-            . '.wo-ab-edit{background:#1e3a8a;border-color:rgba(96,165,250,.35);color:#bfdbfe}'
-            . '.wo-ab-edit:hover{background:#1e40af;border-color:rgba(96,165,250,.7);color:#fff}'
+            . '.wo-ab{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:8px;border:1px solid transparent;font-size:13px;font-weight:700;cursor:pointer;transition:filter .15s,box-shadow .15s;text-decoration:none;white-space:nowrap;font-family:inherit;color:#fff}'
+            . '.wo-ab:hover{filter:brightness(1.12);box-shadow:0 2px 8px rgba(0,0,0,.25)}'
+            . '.wo-ab-go{background:#059669}'
+            . '.wo-ab-danger{background:#dc2626}'
+            . '.wo-ab-manage{background:#d97706}'
+            . '.wo-ab-edit{background:#2563eb}'
+            . '.wo-ab-export{background:transparent;border-color:rgba(148,163,184,.55);color:inherit;font-weight:600;padding:7px 14px;font-size:12px}'
+            . '.wo-ab-export:hover{background:rgba(148,163,184,.18);box-shadow:none;filter:none}'
+            . '.wo-ab-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px;border-top:1px solid rgba(148,163,184,.25)}'
+            . '.wo-ab-title{font-size:12px;font-weight:700;opacity:.7;min-width:110px}'
             . '</style>';
 
         // JS loaded via Nova::script('wo-actions') in NovaServiceProvider
         // window._woTrigger(uriKey) is available globally
 
-        $html .= '<div id="wo-action-bar" style="padding:14px 20px;border-top:1px solid #27272a;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;">';
-
+        $groups = ['main' => [], 'export' => []];
         if ($editAuthorized) {
-            $editUrl = '/resources/' . $resourceUri . '/' . $woId . '/edit';
-            $html .= '<a href="' . $editUrl . '" class="wo-ab wo-ab-edit">&#9998; ' . __('Edit Workorder') . '</a>';
+            $editUrl = url(rtrim(config('nova.path'), '/') . '/resources/' . $resourceUri . '/' . $woId . '/edit');
+            $groups['main'][] = [0, '<a href="' . e($editUrl) . '" class="wo-ab wo-ab-edit">&#9998; ' . e(__('Edit Workorder')) . '</a>'];
         }
 
+        $order = ['go' => 1, 'manage' => 2, 'danger' => 3, 'export' => 4];
         foreach ($buttons as $btn) {
-            $uk = $btn['uriKey'];
-            $label = htmlspecialchars($btn['label'], ENT_QUOTES, 'UTF-8');
-            $html .= '<button type="button" onclick="if(window._woTrigger)window._woTrigger(\'' . $uk . '\')" class="wo-ab">' . $label . '</button>';
+            $kind = $btn['kind'] ?? 'manage';
+            $groups[$kind === 'export' ? 'export' : 'main'][] = [
+                $order[$kind] ?? 2,
+                '<button type="button" onclick="if(window._woTrigger)window._woTrigger(\'' . e($btn['uriKey']) . '\')" class="wo-ab wo-ab-' . $kind . '">'
+                    . e($btn['label']) . '</button>',
+            ];
         }
 
+        $html .= '<div id="wo-action-bar">';
+        foreach (['main' => 'Actions', 'export' => 'Print & Export'] as $key => $title) {
+            if (! $groups[$key]) {
+                continue;
+            }
+            // Stable sort: forward steps first, rejection last.
+            $items = $groups[$key];
+            usort($items, fn ($x, $y) => $x[0] <=> $y[0]);
+            $html .= '<div class="wo-ab-row"><span class="wo-ab-title">' . e(__($title)) . '</span>'
+                . implode('', array_column($items, 1)) . '</div>';
+        }
         $html .= '</div>';
 
         return $html;
+    }
+
+    /** What an action does, for the colour of its button. */
+    protected static function actionKind(object $action): string
+    {
+        $class = class_basename($action);
+
+        if (preg_match('/^(PrintWorkorder|WorkorderExport|DownloadPdf|ExportWorkorderTimeline)$/', $class)) {
+            return 'export';
+        }
+        if (str_starts_with($class, 'Reject')) {
+            return 'danger';
+        }
+        if (preg_match('/^(Confirm|Approve|Resolve|Close|Submit)|^(EngineerManagerResolve|ResumeFromHold)$/', $class)) {
+            return 'go';
+        }
+
+        return 'manage';
+    }
+
+    /**
+     * One language per button. Actions named "عربي / English" (or with a dash)
+     * show the half that matches the interface language.
+     */
+    protected static function actionLabel(string $name): string
+    {
+        $parts = preg_split('/\s+(?:\/|—)\s+/u', $name);
+        if (count($parts) < 2) {
+            return (string) __($name); // names that were never passed through __()
+        }
+        $arabic = array_values(array_filter($parts, fn ($part) => preg_match('/\p{Arabic}/u', $part)));
+        $latin = array_values(array_filter($parts, fn ($part) => ! preg_match('/\p{Arabic}/u', $part)));
+        // "تعيين / تغيير المهندس — Assign engineer": both Arabic halves belong together.
+        $wanted = app()->getLocale() === 'ar' ? $arabic : $latin;
+
+        return $wanted ? implode(' / ', $wanted) : $name;
     }
 
     /**
@@ -533,8 +591,9 @@ CSS;
             try {
                 if ($action->authorizedToSee($request) && $action->authorizedToRun($request, $wo)) {
                     $buttons[] = [
-                        'label' => $action->name(),
+                        'label' => static::actionLabel((string) $action->name()),
                         'uriKey' => $action->uriKey(),
+                        'kind' => static::actionKind($action),
                     ];
                 }
             } catch (\Throwable $e) {
